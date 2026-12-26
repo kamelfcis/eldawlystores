@@ -18,22 +18,36 @@ function useMounted() {
   );
 }
 
-export function CartDrawerTrigger({ className }: { className?: string }) {
+export function CartDrawerTrigger({
+  className,
+  menuItem = false,
+  onOpen,
+}: {
+  className?: string;
+  menuItem?: boolean;
+  onOpen?: () => void;
+}) {
   const { itemCount } = useCart();
   const { messages } = useI18n();
   const mounted = useMounted();
   const [open, setOpen] = useState(false);
 
+  const defaultClass =
+    "relative inline-flex h-10 items-center gap-2 rounded-full bg-primary px-4 text-[14px] font-medium text-paper-white shadow-sm hover:bg-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30";
+
   return (
     <>
       <button
         type="button"
-        className={className ?? "relative inline-flex h-10 items-center gap-2 rounded-full bg-primary px-4 text-[14px] font-medium text-paper-white shadow-sm hover:bg-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"}
+        className={className ?? defaultClass}
         aria-label={messages.nav.cart}
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          onOpen?.();
+          setOpen(true);
+        }}
       >
-        <ShoppingCart className="h-5 w-5" strokeWidth={1.75} />
-        <span className="hidden sm:inline">{messages.nav.cart}</span>
+        <ShoppingCart className="h-5 w-5 shrink-0" strokeWidth={1.75} />
+        {menuItem ? <span>{messages.nav.cart}</span> : <span className="hidden sm:inline">{messages.nav.cart}</span>}
         {mounted && itemCount > 0 ? (
           <span className="absolute -top-1 -start-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-retail-red px-1 text-[10px] text-paper-white">
             {itemCount}

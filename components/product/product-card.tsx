@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Eye } from "lucide-react";
+import { Eye, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { BottomSheet, BottomSheetClose, BottomSheetContent, BottomSheetHandle } from "@/components/ui/bottom-sheet";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useCart } from "@/components/cart/cart-provider";
 import { notify } from "@/lib/feedback/notify";
 import { ProductPrice } from "@/components/product/product-price";
@@ -64,6 +65,62 @@ function QuickAdd({ product, className }: { product: ProductWithDetails; classNa
   );
 }
 
+function QuickViewBody({
+  product,
+  name,
+  imageUrl,
+  primary,
+  locale,
+  variant,
+  messages,
+  onNavigate,
+}: {
+  product: ProductWithDetails;
+  name: string;
+  imageUrl: string;
+  primary: ProductWithDetails["images"][0] | undefined;
+  locale: "ar" | "en";
+  variant: ProductWithDetails["defaultVariant"];
+  messages: ReturnType<typeof useI18n>["messages"];
+  onNavigate?: () => void;
+}) {
+  return (
+    <div className="space-y-4">
+      <div className="relative mx-auto aspect-square w-full max-w-[280px] overflow-hidden rounded-[16px] bg-ice">
+        <Image
+          src={imageUrl}
+          alt={imageAltText(primary, locale, name)}
+          fill
+          className="object-contain"
+          sizes="(max-width: 768px) 90vw, 280px"
+        />
+      </div>
+      <ProductPrice pricePiasters={variant.price_piasters} compareAtPiasters={variant.compare_at_piasters} />
+      <p className="text-[14px] text-retail-muted">{stockLabel(variant.stock, messages)}</p>
+      <QuickAdd product={product} className="w-full" />
+      <Button asChild variant="outline" className="w-full">
+        <Link href={`/products/${product.slug}`} onClick={onNavigate}>
+          {messages.product.viewProduct}
+        </Link>
+      </Button>
+    </div>
+  );
+}
+
+function useIsDesktopViewport() {
+  const [isDesktop, setIsDesktop] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 768px)");
+    const sync = () => setIsDesktop(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  return isDesktop;
+}
+
 export function ProductCard({
   product,
   showAltImage = true,
@@ -77,8 +134,22 @@ export function ProductCard({
   const secondary = showAltImage ? product.images[1] : undefined;
   const imageUrl = primary?.url ?? "/placeholder-product.svg";
   const [quickOpen, setQuickOpen] = useState(false);
+  const isDesktop = useIsDesktopViewport();
   const name = productName(product, locale);
   const brand = brandName(product.brand, locale);
+
+  const quickViewBody = (
+    <QuickViewBody
+      product={product}
+      name={name}
+      imageUrl={imageUrl}
+      primary={primary}
+      locale={locale}
+      variant={variant}
+      messages={messages}
+      onNavigate={() => setQuickOpen(false)}
+    />
+  );
 
   return (
     <article className="product-card-lift group relative flex h-full flex-col overflow-hidden rounded-[20px] bg-retail-canvas shadow-[0_0_1px_rgb(0_0_0/0.08),0_8px_24px_rgb(29_29_31/0.06)]">
@@ -119,38 +190,55 @@ export function ProductCard({
         </div>
         <p className="mt-1 text-[13px] text-retail-muted">{stockLabel(variant.stock, messages)}</p>
 
-        <Dialog open={quickOpen} onOpenChange={setQuickOpen}>
-          <DialogTrigger asChild>
-            <Button type="button" variant="outline" size="sm" className="mt-3 w-full">
-              <Eye className="h-4 w-4" strokeWidth={1.75} aria-hidden />
-              {messages.product.quickView}
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="max-w-md max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:max-h-[90dvh] max-sm:max-w-none max-sm:translate-x-[-50%] max-sm:translate-y-0 max-sm:overflow-y-auto max-sm:rounded-t-[24px] max-sm:rounded-b-none">
-            <DialogHeader>
-              <DialogTitle>{name}</DialogTitle>
-            </DialogHeader>
-            <div className="space-y-4">
-              <div className="relative mx-auto aspect-square w-full max-w-[280px] overflow-hidden rounded-[16px] bg-ice">
-                <Image
-                  src={imageUrl}
-                  alt={imageAltText(primary, locale, name)}
-                  fill
-                  className="object-contain"
-                  sizes="280px"
-                />
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="mt-3 w-full"
+          aria-haspopup="dialog"
+          aria-expanded={quickOpen}
+          onClick={() => setQuickOpen(true)}
+        >
+          <Eye className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+          {messages.product.quickView}
+        </Button>
+
+        {isDesktop !== true ? (
+          <BottomSheet open={quickOpen} onOpenChange={setQuickOpen}>
+            <BottomSheetContent
+              className="flex max-h-[min(92dvh,780px)] flex-col"
+              aria-describedby={undefined}
+              onOpenAutoFocus={(event) => event.preventDefault()}
+            >
+              <BottomSheetHandle />
+              <div className="flex shrink-0 items-center gap-2 border-b border-mist px-4 pb-3 pt-1">
+                <DialogTitle className="min-w-0 flex-1 text-[18px] font-bold tracking-tight text-retail-ink">
+                  {name}
+                </DialogTitle>
+                <BottomSheetClose
+                  className="inline-flex size-10 shrink-0 items-center justify-center rounded-full text-carbon-ink hover:bg-fog focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                  aria-label={messages.common.close}
+                >
+                  <X className="size-5" strokeWidth={1.5} />
+                </BottomSheetClose>
               </div>
-              <ProductPrice pricePiasters={variant.price_piasters} compareAtPiasters={variant.compare_at_piasters} />
-              <p className="text-[14px] text-retail-muted">{stockLabel(variant.stock, messages)}</p>
-              <QuickAdd product={product} className="w-full" />
-              <Button asChild variant="outline" className="w-full">
-                <Link href={`/products/${product.slug}`} onClick={() => setQuickOpen(false)}>
-                  {messages.product.viewProduct}
-                </Link>
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 pb-[max(1rem,var(--safe-bottom))]">
+                {quickViewBody}
+              </div>
+            </BottomSheetContent>
+          </BottomSheet>
+        ) : null}
+
+        {isDesktop === true ? (
+          <Dialog open={quickOpen} onOpenChange={setQuickOpen}>
+            <DialogContent className="max-w-md">
+              <DialogHeader>
+                <DialogTitle>{name}</DialogTitle>
+              </DialogHeader>
+              {quickViewBody}
+            </DialogContent>
+          </Dialog>
+        ) : null}
 
         <QuickAdd product={product} />
       </div>

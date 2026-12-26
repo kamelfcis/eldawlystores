@@ -55,10 +55,15 @@ describe("mobile store drawer IA", () => {
       "/account/orders",
       "/account/profile",
       "/account/addresses",
-      "/wishlist",
     ]);
     expect(signedInAccountLinks(true, ar).some((link) => link.href === "/admin")).toBe(true);
-    expect(guestAccountLinks(ar).map((link) => link.href)).toEqual(["/wishlist"]);
+    expect(guestAccountLinks(ar)).toEqual([]);
+    expect(drawer).toContain('href="/"');
+    expect(drawer).toContain("messages.nav.home");
+    expect(drawer).toContain("messages.nav.wishlist");
+    expect(drawer).toContain('href="/admin/login"');
+    expect(drawer).toContain("CartDrawerTrigger");
+    expect(drawer).toContain("ChevronRight");
     expect(drawer).toContain("signedInAccountLinks");
     expect(drawer).toContain("action={logout}");
     expect(drawer).not.toContain("text-ember");

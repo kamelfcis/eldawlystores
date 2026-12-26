@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronLeft, Menu, X } from "lucide-react";
+import { ChevronRight, Home, Heart, LogIn, Menu, X } from "lucide-react";
+import { CartDrawerTrigger } from "@/components/cart/cart-drawer";
 import { logout } from "@/lib/auth/actions";
 import type { AccountMenu } from "@/lib/auth";
 import type { Brand, Category } from "@/lib/types/database";
@@ -15,7 +16,9 @@ import { brandName, categoryName } from "@/lib/catalog/locale";
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 const DEST_CLASS =
-  "flex h-12 w-full items-center px-4 text-[16px] font-bold tracking-[0.038em] text-carbon-ink hover:bg-fog focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-carbon-ink";
+  "flex h-12 w-full items-center gap-3 px-4 text-[16px] font-bold tracking-[0.038em] text-carbon-ink hover:bg-fog focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-carbon-ink";
+
+const CART_MENU_CLASS = `${DEST_CLASS} relative text-start`;
 
 export function MobileStoreDrawer({
   account,
@@ -147,6 +150,7 @@ function StoreDrawerSheet({
             ) : (
               <>
                 <AccountBlock account={account} initial={initial} showEmail={showEmail} title={title} onNavigate={onNavigate} />
+                <DrawerPrimaryNav account={account} onNavigate={onNavigate} />
                 <div className="border-t border-mist px-2 py-2">
                   {categories.map((category) => {
                     const image = category.image_url?.trim() || null;
@@ -161,7 +165,7 @@ function StoreDrawerSheet({
                           {image ? <Image src={image} alt="" fill sizes="40px" className="object-cover" /> : null}
                         </span>
                         <span className="min-w-0 flex-1 truncate text-[16px] text-retail-ink">{categoryName(category, locale)}</span>
-                        <ChevronLeft className="size-4 shrink-0 text-graphite" aria-hidden />
+                        <ChevronRight className="size-4 shrink-0 text-graphite rtl:rotate-180" aria-hidden />
                       </button>
                     );
                   })}
@@ -175,6 +179,40 @@ function StoreDrawerSheet({
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function DrawerPrimaryNav({ account, onNavigate }: { account: AccountMenu | null; onNavigate: () => void }) {
+  const { messages } = useI18n();
+
+  return (
+    <nav aria-label={messages.nav.menu} className="border-t border-mist px-2 py-2">
+      <ul role="list" className="flex flex-col">
+        <li>
+          <Link href="/" onClick={onNavigate} className={DEST_CLASS}>
+            <Home className="size-5 shrink-0" strokeWidth={1.75} aria-hidden />
+            {messages.nav.home}
+          </Link>
+        </li>
+        <li>
+          <Link href="/wishlist" onClick={onNavigate} className={DEST_CLASS}>
+            <Heart className="size-5 shrink-0" strokeWidth={1.75} aria-hidden />
+            {messages.nav.wishlist}
+          </Link>
+        </li>
+        <li>
+          <CartDrawerTrigger menuItem className={CART_MENU_CLASS} onOpen={onNavigate} />
+        </li>
+        {!account ? (
+          <li>
+            <Link href="/admin/login" onClick={onNavigate} className={DEST_CLASS}>
+              <LogIn className="size-5 shrink-0" strokeWidth={1.75} aria-hidden />
+              {messages.nav.login}
+            </Link>
+          </li>
+        ) : null}
+      </ul>
+    </nav>
   );
 }
 
