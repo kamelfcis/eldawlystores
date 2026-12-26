@@ -1,9 +1,11 @@
-import { GOOGLE_AUTH_UNAVAILABLE } from "@/lib/auth/errors";
+import { googleAuthUnavailable } from "@/lib/auth/errors";
 import { isSupabaseConfigured, getSupabaseAnonKey } from "@/lib/supabase/config";
+import type { Locale } from "@/lib/i18n/config";
 
-export async function continueWithGoogle(setError: (message: string) => void) {
+export async function continueWithGoogle(setError: (message: string) => void, locale: Locale = "ar") {
+  const unavailable = googleAuthUnavailable(locale);
   if (!isSupabaseConfigured()) {
-    setError(GOOGLE_AUTH_UNAVAILABLE);
+    setError(unavailable);
     return;
   }
 
@@ -18,7 +20,7 @@ export async function continueWithGoogle(setError: (message: string) => void) {
       },
     });
     if (error || !data.url) {
-      setError(GOOGLE_AUTH_UNAVAILABLE);
+      setError(unavailable);
       return;
     }
 
@@ -30,7 +32,7 @@ export async function continueWithGoogle(setError: (message: string) => void) {
       },
     });
     if (!response.ok) {
-      setError(GOOGLE_AUTH_UNAVAILABLE);
+      setError(unavailable);
       return;
     }
 
@@ -40,12 +42,12 @@ export async function continueWithGoogle(setError: (message: string) => void) {
         ? body.url
         : null;
     if (!nextUrl) {
-      setError(GOOGLE_AUTH_UNAVAILABLE);
+      setError(unavailable);
       return;
     }
 
     window.location.assign(nextUrl);
   } catch {
-    setError(GOOGLE_AUTH_UNAVAILABLE);
+    setError(unavailable);
   }
 }

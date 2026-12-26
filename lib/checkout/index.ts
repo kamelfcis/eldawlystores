@@ -13,6 +13,8 @@ import {
   type OrderEmailLine,
 } from "@/lib/email";
 import { fetchVariantProductImageUrls } from "@/lib/orders/variant-images";
+import { formatOrderReceipt } from "@/lib/orders/receipt";
+import { deliverOrderWhatsApp } from "@/lib/whatsapp";
 import { getOrderStore } from "@/lib/orders";
 import type { Database, Json } from "@/lib/types/database";
 import { isStoredVariantId } from "./variant-id";
@@ -57,10 +59,11 @@ export function validateCheckoutItems(
       if (variant) {
         if (variant.stock < item.quantity) {
           return { valid: false, lineItems: [], error: `المخزون غير كافٍ لـ ${product.name_ar}` };
+
         }
         lineItems.push({
           variantId: variant.id,
-          productName: product.name_ar,
+          productName: product.name_en || product.name_ar,
           variantSku: variant.sku,
           unitPricePiasters: variant.price_piasters,
           quantity: item.quantity,
@@ -76,6 +79,22 @@ export function validateCheckoutItems(
   }
 
   return { valid: true, lineItems };
+}
+
+async function localizeStockError(
+  supabase: SupabaseClient<Database>,
+  message: string
+): Promise<string> {
+  const prefix = "المخزون غير كافٍ لـ ";
+  if (!message.startsWith(prefix)) return message;
+  const { getLocale } = await import("@/lib/i18n/server");
+  const locale = await getLocale();
+  if (locale !== "en") return message;
+  const arabicName = message.slice(prefix.length).trim();
+  if (!arabicName) return message;
+  const { data } = await supabase.from("products").select("name_en").eq("name_ar", arabicName).maybeSingle();
+  const englishName = data?.name_en?.trim();
+  return englishName ? `${prefix}${englishName}` : message;
 }
 
 function publicCheckoutError(message: string): string {
@@ -143,6 +162,24 @@ async function deliverCheckoutEmails(data: OrderEmailData, orderId: string): Pro
   }
 }
 
+async function deliverCheckoutNotices(data: OrderEmailData, orderId: string): Promise<void> {
+  const { getLocale } = await import("@/lib/i18n/server");
+  const { getMessages, interpolate } = await import("@/lib/i18n/messages");
+  const locale = await getLocale();
+  const localized = { ...data, locale };
+  await deliverCheckoutEmails(localized, orderId);
+  try {
+    const receipt = formatOrderReceipt(localized, {
+      heading: interpolate(getMessages(locale).receipt.newOrder, { number: data.orderNumber }),
+      locale,
+    });
+    await deliverOrderWhatsApp({ receipt, customerPhone: data.customerPhone });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Unknown error";
+    logWarn("whatsapp.failed", { orderId, error: message });
+  }
+}
+
 async function processCheckoutWithServiceRole(
   input: CheckoutInput,
   userId: string | null
@@ -184,7 +221,7 @@ async function processCheckoutWithServiceRole(
   });
 
   if (error) {
-    return { success: false, error: publicCheckoutError(error.message) };
+    return { success: false, error: await localizeStockError(supabase, publicCheckoutError(error.message)) };
   }
 
   const row = data?.[0];
@@ -192,6 +229,69 @@ async function processCheckoutWithServiceRole(
     return { success: false, error: "تعذر إتمام الطلب" };
   }
 
+  log("order.created", { orderId: row.order_id, orderNumber: row.order_number });
+  await localizeOrderItemNames(supabase, row.order_id);
+  await scheduleCheckoutNotices(() => deliverServiceRoleNotices(supabase, row, input));
+
+  return {
+    success: true,
+    orderId: row.order_id,
+    orderNumber: row.order_number,
+    accessToken: row.access_token,
+  };
+}
+
+async function scheduleCheckoutNotices(task: () => Promise<void>): Promise<void> {
+  try {
+    const { after } = await import("next/server");
+    after(() => {
+      void task();
+    });
+  } catch {
+    void task();
+  }
+}
+
+async function localizeOrderItemNames(
+  supabase: SupabaseClient<Database>,
+  orderId: string
+): Promise<void> {
+  const { getLocale } = await import("@/lib/i18n/server");
+  const locale = await getLocale();
+  if (locale !== "en") return;
+
+  const { data: items } = await supabase
+    .from("order_items")
+    .select("id, variant_id")
+    .eq("order_id", orderId);
+  if (!items?.length) return;
+
+  const variantIds = [...new Set(items.map((item) => item.variant_id))];
+  const { data: variants } = await supabase
+    .from("product_variants")
+    .select("id, product:products(name_ar, name_en)")
+    .in("id", variantIds);
+  const nameByVariant = new Map<string, string>();
+  for (const variant of variants ?? []) {
+    const product = Array.isArray(variant.product) ? variant.product[0] : variant.product;
+    const name = product?.name_en?.trim() || product?.name_ar?.trim();
+    if (name) nameByVariant.set(variant.id, name);
+  }
+
+  await Promise.all(
+    items.map((item) => {
+      const name = nameByVariant.get(item.variant_id);
+      if (!name) return Promise.resolve();
+      return supabase.from("order_items").update({ product_name: name }).eq("id", item.id);
+    })
+  );
+}
+
+async function deliverServiceRoleNotices(
+  supabase: SupabaseClient<Database>,
+  row: { order_id: string; order_number: string },
+  input: CheckoutInput
+): Promise<void> {
   const [{ data: saved }, itemsResult] = await Promise.all([
     supabase
       .from("orders")
@@ -205,8 +305,6 @@ async function processCheckoutWithServiceRole(
       .select("variant_id, product_name, variant_sku, unit_price_piasters, quantity")
       .eq("order_id", row.order_id),
   ]);
-
-  log("order.created", { orderId: row.order_id, orderNumber: row.order_number });
 
   const itemRows = itemsResult.error ? null : itemsResult.data;
   if (itemsResult.error) {
@@ -248,14 +346,7 @@ async function processCheckoutWithServiceRole(
     totalFormatted: formatMoney(saved?.total_piasters ?? 0),
     lines,
   };
-  await deliverCheckoutEmails(emailData, row.order_id);
-
-  return {
-    success: true,
-    orderId: row.order_id,
-    orderNumber: row.order_number,
-    accessToken: row.access_token,
-  };
+  await deliverCheckoutNotices(emailData, row.order_id);
 }
 
 async function processMockCheckout(input: CheckoutInput): Promise<CheckoutResult> {
@@ -329,22 +420,24 @@ async function processMockCheckout(input: CheckoutInput): Promise<CheckoutResult
     lineTotalFormatted: formatMoney(item.unitPricePiasters * item.quantity),
   }));
 
-  await deliverCheckoutEmails(
-    {
-      orderNumber,
-      customerName: input.customerName,
-      customerEmail: input.customerEmail,
-      customerPhone: input.customerPhone,
-      shippingAddress: addressFromParts(input),
-      paymentMethod: input.paymentMethod,
-      status: "pending",
-      subtotalFormatted: formatMoney(totals.subtotalPiasters),
-      shippingFormatted: formatMoney(totals.shippingPiasters),
-      discountFormatted: formatMoney(totals.discountPiasters),
-      totalFormatted: formatMoney(totals.totalPiasters),
-      lines,
-    },
-    orderId
+  await scheduleCheckoutNotices(() =>
+    deliverCheckoutNotices(
+      {
+        orderNumber,
+        customerName: input.customerName,
+        customerEmail: input.customerEmail,
+        customerPhone: input.customerPhone,
+        shippingAddress: addressFromParts(input),
+        paymentMethod: input.paymentMethod,
+        status: "pending",
+        subtotalFormatted: formatMoney(totals.subtotalPiasters),
+        shippingFormatted: formatMoney(totals.shippingPiasters),
+        discountFormatted: formatMoney(totals.discountPiasters),
+        totalFormatted: formatMoney(totals.totalPiasters),
+        lines,
+      },
+      orderId
+    )
   );
 
   return { success: true, orderId, orderNumber, accessToken };
@@ -354,12 +447,12 @@ export async function processCheckout(
   input: CheckoutInput,
   userId: string | null = null
 ): Promise<CheckoutResult> {
-  if (getShippingRate(input.governorate) == null) {
-    return { success: false, error: "المحافظة غير متاحة" };
-  }
-
   if (isServiceRoleConfigured()) {
     return processCheckoutWithServiceRole(input, userId);
+  }
+
+  if (getShippingRate(input.governorate) == null) {
+    return { success: false, error: "المحافظة غير متاحة" };
   }
 
   if (isSupabaseConfigured()) {

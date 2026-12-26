@@ -1,9 +1,11 @@
 import { cache } from "react";
 import { createClient } from "@supabase/supabase-js";
+import { publicCached } from "@/lib/cache/wrap";
 import { isSupabaseConfigured, getSupabaseAnonKey, getSupabaseUrl } from "@/lib/supabase/config";
 import { isCatalogSuccess, runCatalogFetch } from "@/lib/catalog/fetch";
 import { mockCategories, mockProducts, mockBrands, mockBanners } from "@/lib/mock-data";
 import { parseProductDocument } from "@/lib/catalog/product-specs";
+import { productSearchHaystack } from "@/lib/catalog/locale";
 import type { Database, Json, ProductWithDetails, Category, Brand, Product, ProductVariant } from "@/lib/types/database";
 
 export { classifyCatalogError, isRetryable, userFacingMessage } from "@/lib/catalog/errors";
@@ -45,11 +47,11 @@ const VARIANT_COLUMNS =
   "id, product_id, sku, price_piasters, compare_at_piasters, stock, is_default, created_at";
 
 const PRODUCT_SELECT = `
-  id, name_ar, slug, description_ar, category_id, brand_id, status, rating, document, created_at, updated_at,
-  brand:brands(id, name, slug, logo_url, created_at),
-  category:categories(id, name_ar, slug, description_ar, image_url, sort_order, created_at),
+  id, name_ar, name_en, slug, description_ar, description_en, category_id, brand_id, status, rating, document, created_at, updated_at,
+  brand:brands(id, name, name_ar, slug, logo_url, created_at),
+  category:categories(id, name_ar, name_en, slug, description_ar, description_en, image_url, sort_order, created_at),
   variants:product_variants(${VARIANT_COLUMNS}),
-  images:product_images(id, product_id, url, alt_text, sort_order)
+  images:product_images(id, product_id, url, alt_text, alt_text_en, sort_order)
 `;
 
 function catalogClient() {
@@ -84,8 +86,10 @@ function mapProduct(row: ProductRow): ProductWithDetails | null {
   return {
     id: row.id,
     name_ar: row.name_ar,
+    name_en: row.name_en ?? null,
     slug: row.slug,
     description_ar: row.description_ar,
+    description_en: row.description_en ?? null,
     category_id: row.category_id,
     brand_id: row.brand_id,
     status: row.status,
@@ -102,13 +106,15 @@ function mapProduct(row: ProductRow): ProductWithDetails | null {
   };
 }
 
-async function fetchActiveProducts(): Promise<ProductWithDetails[]> {
-  const result = await runCatalogFetch("fetchActiveProducts", async () => {
+async function fetchProductsForCategory(categoryId: string, limit: number): Promise<ProductWithDetails[]> {
+  const result = await runCatalogFetch("fetchProductsForCategory", async () => {
     const { data, error } = await catalogClient()
       .from("products")
       .select(PRODUCT_SELECT)
       .eq("status", "active")
-      .order("created_at", { ascending: false });
+      .eq("category_id", categoryId)
+      .order("created_at", { ascending: false })
+      .limit(limit);
     if (error) throw new Error(error.message);
     return ((data ?? []) as unknown as ProductRow[])
       .map(mapProduct)
@@ -131,9 +137,7 @@ function filterAndPaginate(source: ProductWithDetails[], filters: ProductFilters
   }
   if (filters.search) {
     const q = filters.search.toLowerCase();
-    products = products.filter(
-      (p) => p.name_ar.includes(q) || p.slug.includes(q) || p.brand?.name.toLowerCase().includes(q)
-    );
+    products = products.filter((p) => productSearchHaystack(p).includes(q));
   }
   if (filters.minPrice != null) {
     products = products.filter((p) => p.defaultVariant.price_piasters >= filters.minPrice!);
@@ -169,13 +173,13 @@ function filterAndPaginate(source: ProductWithDetails[], filters: ProductFilters
   return { products: paginated, total, page, pageSize, totalPages: Math.ceil(total / pageSize) };
 }
 
-export const getCategories = cache(async function getCategories(): Promise<Category[]> {
+export const getCategories = publicCached(["catalog-categories"], async function getCategories(): Promise<Category[]> {
   if (!isSupabaseConfigured()) return mockCategories;
 
   const result = await runCatalogFetch("getCategories", async () => {
     const { data, error } = await catalogClient()
       .from("categories")
-      .select("id, name_ar, slug, description_ar, image_url, sort_order, created_at")
+      .select("id, name_ar, name_en, slug, description_ar, description_en, image_url, sort_order, created_at")
       .order("sort_order");
     if (error) throw new Error(error.message);
     return data ?? [];
@@ -218,13 +222,13 @@ export const getCategoryBrandMap = cache(async function getCategoryBrandMap(): P
   return map;
 });
 
-export const getBrands = cache(async function getBrands(): Promise<Brand[]> {
+export const getBrands = publicCached(["catalog-brands"], async function getBrands(): Promise<Brand[]> {
   if (!isSupabaseConfigured()) return mockBrands;
 
   const result = await runCatalogFetch("getBrands", async () => {
     const { data, error } = await catalogClient()
       .from("brands")
-      .select("id, name, slug, logo_url, created_at")
+      .select("id, name, name_ar, slug, logo_url, created_at")
       .order("name");
     if (error) throw new Error(error.message);
     return data ?? [];
@@ -233,12 +237,12 @@ export const getBrands = cache(async function getBrands(): Promise<Brand[]> {
   return isCatalogSuccess(result) ? result.data : [];
 });
 
-export const getBanners = cache(async function getBanners(): Promise<HomepageBanner[]> {
+export const getBanners = publicCached(["catalog-banners"], async function getBanners(): Promise<HomepageBanner[]> {
   if (!isSupabaseConfigured()) return mockBanners;
 
   const typed = await catalogClient()
     .from("homepage_banners")
-    .select("id, title_ar, subtitle_ar, image_url, link_url, sort_order, is_active, type")
+    .select("id, title_ar, title_en, subtitle_ar, subtitle_en, image_url, link_url, sort_order, is_active, type")
     .eq("is_active", true)
     .order("sort_order");
 
@@ -248,7 +252,7 @@ export const getBanners = cache(async function getBanners(): Promise<HomepageBan
   if (/column/i.test(message) && /type/i.test(message)) {
     const legacy = await catalogClient()
       .from("homepage_banners")
-      .select("id, title_ar, subtitle_ar, image_url, link_url, sort_order, is_active")
+      .select("id, title_ar, title_en, subtitle_ar, subtitle_en, image_url, link_url, sort_order, is_active")
       .eq("is_active", true)
       .order("sort_order");
     if (legacy.error) return [];
@@ -269,7 +273,7 @@ export const getBanners = cache(async function getBanners(): Promise<HomepageBan
 function arabicSearchFilter(raw: string): string | null {
   const q = raw.trim().replace(/[,.():*\\"]/g, "").slice(0, 80);
   if (!q) return null;
-  return `search_vector.plfts(arabic).${q},and(search_vector.is.null,name_ar.ilike.*${q}*)`;
+  return `search_vector.plfts(arabic).${q},search_vector.plfts(english).${q},name_ar.ilike.*${q}*,name_en.ilike.*${q}*`;
 }
 
 interface LooseQuery {
@@ -303,11 +307,11 @@ async function fetchFilteredProducts(filters: ProductFilters): Promise<Paginated
       filters.sort === "price_desc";
 
     const select = `
-      id, name_ar, slug, description_ar, category_id, brand_id, status, rating, document, created_at, updated_at,
-      brand:brands${filters.brandSlug ? "!inner" : ""}(id, name, slug, logo_url, created_at),
-      category:categories${filters.categorySlug ? "!inner" : ""}(id, name_ar, slug, description_ar, image_url, sort_order, created_at),
+      id, name_ar, name_en, slug, description_ar, description_en, category_id, brand_id, status, rating, document, created_at, updated_at,
+      brand:brands${filters.brandSlug ? "!inner" : ""}(id, name, name_ar, slug, logo_url, created_at),
+      category:categories${filters.categorySlug ? "!inner" : ""}(id, name_ar, name_en, slug, description_ar, description_en, image_url, sort_order, created_at),
       variants:product_variants${filterVariants ? "!inner" : ""}(${VARIANT_COLUMNS}),
-      images:product_images(id, product_id, url, alt_text, sort_order)
+      images:product_images(id, product_id, url, alt_text, alt_text_en, sort_order)
     `;
 
     let query = catalogClient()
@@ -407,16 +411,23 @@ export const getProductBySlug = cache(async function getProductBySlug(
   return isCatalogSuccess(result) ? result.data : null;
 });
 
-export async function getCategoryProductRails(): Promise<Array<{ category: Category; products: ProductWithDetails[] }>> {
-  const categories = await getCategories();
-  const rails = await Promise.all(
-    categories.map(async (category) => {
-      const page = await getProducts({ categorySlug: category.slug, page: 1, pageSize: 12, sort: "newest" });
-      return { category, products: page.products };
-    })
-  );
-  return rails.filter((rail) => rail.products.length > 0);
-}
+const getCategoryProductRailsImpl = publicCached(
+  ["catalog-category-rails"],
+  async function getCategoryProductRailsImpl(): Promise<Array<{ category: Category; products: ProductWithDetails[] }>> {
+    const categories = await getCategories();
+    const rails = await Promise.all(
+      categories.map(async (category) => {
+        const products = isSupabaseConfigured()
+          ? await fetchProductsForCategory(category.id, 12)
+          : mockProducts.filter((product) => product.category.slug === category.slug).slice(0, 12);
+        return { category, products };
+      })
+    );
+    return rails.filter((rail) => rail.products.length > 0);
+  }
+);
+
+export const getCategoryProductRails = cache(getCategoryProductRailsImpl);
 
 export async function getFeaturedProducts(limit = 4): Promise<ProductWithDetails[]> {
   if (!isSupabaseConfigured()) return mockProducts.slice(0, limit);
@@ -425,10 +436,28 @@ export async function getFeaturedProducts(limit = 4): Promise<ProductWithDetails
 }
 
 export async function getRelatedProducts(productId: string, limit = 4): Promise<ProductWithDetails[]> {
-  const source = isSupabaseConfigured() ? await fetchActiveProducts() : mockProducts;
-  const product = source.find((p) => p.id === productId);
-  if (!product) return [];
-  return source.filter((p) => p.category_id === product.category_id && p.id !== productId).slice(0, limit);
+  if (!isSupabaseConfigured()) {
+    const product = mockProducts.find((p) => p.id === productId);
+    if (!product) return [];
+    return mockProducts.filter((p) => p.category_id === product.category_id && p.id !== productId).slice(0, limit);
+  }
+
+  const product = await runCatalogFetch("getRelatedProducts:product", async () => {
+    const { data, error } = await catalogClient()
+      .from("products")
+      .select("category_id")
+      .eq("id", productId)
+      .eq("status", "active")
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    return data;
+  });
+  const categoryId = isCatalogSuccess(product) ? product.data?.category_id : null;
+  if (!categoryId) return [];
+
+  return fetchProductsForCategory(categoryId, limit + 1).then((items) =>
+    items.filter((p) => p.id !== productId).slice(0, limit)
+  );
 }
 
 export async function getProductsByIds(ids: string[]): Promise<ProductWithDetails[]> {
@@ -464,7 +493,7 @@ export const getCategoryBySlug = cache(async function getCategoryBySlug(slug: st
   const result = await runCatalogFetch("getCategoryBySlug", async () => {
     const { data, error } = await catalogClient()
       .from("categories")
-      .select("id, name_ar, slug, description_ar, image_url, sort_order, created_at")
+      .select("id, name_ar, name_en, slug, description_ar, description_en, image_url, sort_order, created_at")
       .eq("slug", slug)
       .maybeSingle();
     if (error) throw new Error(error.message);

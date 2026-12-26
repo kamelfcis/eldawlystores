@@ -2,6 +2,7 @@ export interface CartItem {
   variantId: string;
   productId: string;
   productName: string;
+  productNameEn?: string;
   productSlug: string;
   variantSku: string;
   unitPricePiasters: number;

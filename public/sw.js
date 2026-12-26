@@ -1,6 +1,6 @@
-const STATIC_CACHE = "doly-static-v1";
-const PAGE_CACHE = "doly-pages-v1";
-const IMAGE_CACHE = "doly-images-v1";
+const STATIC_CACHE = "doly-static-v2";
+const PAGE_CACHE = "doly-pages-v2";
+const IMAGE_CACHE = "doly-images-v2";
 const OFFLINE_URL = "/offline";
 const PRECACHE = ["/", OFFLINE_URL, "/branding/doly-wordmark.svg", "/icons/icon-192.png", "/icons/icon-512.png"];
 

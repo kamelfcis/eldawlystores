@@ -1,20 +1,27 @@
+"use client";
+
 import type { ReactNode } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useI18n } from "@/components/i18n/locale-provider";
 
 export function HeaderSkeleton() {
+  const { messages } = useI18n();
   return (
-    <Status label="جارٍ تحميل القائمة">
-      <div className="border-b border-mist bg-paper-white">
+    <Status label={messages.loading.menu}>
+      <div className="border-b border-retail-line bg-paper-white">
         <div className="relative mx-auto flex h-16 w-full max-w-[1440px] items-center px-4">
-          <Skeleton className="relative z-10 size-11 shrink-0 rounded-[4px] lg:hidden" />
+          <Skeleton className="relative z-10 size-11 shrink-0 rounded-full lg:hidden" />
           <div className="pointer-events-none absolute inset-x-0 top-0 z-0 flex h-16 items-center justify-center lg:hidden">
             <Skeleton className="h-8 w-32" />
           </div>
           <Skeleton className="hidden h-8 w-36 shrink-0 lg:block" />
           <div className="relative z-10 ms-auto flex items-center gap-2">
-            <Skeleton className="size-11 lg:hidden" />
-            <Skeleton className="size-11" />
+            <Skeleton className="size-11 rounded-full lg:hidden" />
+            <Skeleton className="h-10 w-16 rounded-full" />
           </div>
+        </div>
+        <div className="mx-auto w-full max-w-[1440px] px-4 pb-3 lg:hidden">
+          <Skeleton className="h-12 w-full rounded-full" />
         </div>
       </div>
     </Status>
@@ -31,8 +38,9 @@ function Status({ label, children }: { label: string; children: ReactNode }) {
 }
 
 export function HomeSkeleton() {
+  const { messages } = useI18n();
   return (
-    <Status label="جارٍ تحميل الصفحة">
+    <Status label={messages.loading.page}>
       <div
         dir="ltr"
         className="grid grid-cols-2 items-stretch gap-2.5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.35fr)_minmax(0,1fr)] lg:gap-3"
@@ -66,8 +74,9 @@ export function HomeSkeleton() {
 }
 
 export function CatalogSkeleton({ withHero = false }: { withHero?: boolean }) {
+  const { messages } = useI18n();
   return (
-    <Status label="جارٍ تحميل المنتجات">
+    <Status label={messages.loading.products}>
       <div className="min-w-0">
         {withHero ? (
           <>
@@ -107,8 +116,9 @@ export function CatalogSkeleton({ withHero = false }: { withHero?: boolean }) {
 }
 
 export function ProductSkeleton() {
+  const { messages } = useI18n();
   return (
-    <Status label="جارٍ تحميل المنتج">
+    <Status label={messages.loading.product}>
       <div className="grid gap-8 md:grid-cols-2">
         <Skeleton className="aspect-square rounded-[8px] bg-fog" />
         <div className="space-y-4">
@@ -124,8 +134,9 @@ export function ProductSkeleton() {
 }
 
 export function AdminDashboardSkeleton() {
+  const { messages } = useI18n();
   return (
-    <Status label="جارٍ تحميل لوحة التحكم">
+    <Status label={messages.loading.dashboard}>
       <div className="mx-auto w-full max-w-[1200px] space-y-6">
         <Skeleton className="h-6 w-40" />
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -145,8 +156,9 @@ export function AdminDashboardSkeleton() {
 }
 
 export function AdminListSkeleton() {
+  const { messages } = useI18n();
   return (
-    <Status label="جارٍ تحميل الصفحة">
+    <Status label={messages.loading.page}>
       <div className="mx-auto w-full max-w-[1200px] space-y-4">
         <Skeleton className="h-6 w-40" />
         <Skeleton className="h-10 w-full rounded-[8px] border border-mist bg-paper-white" />

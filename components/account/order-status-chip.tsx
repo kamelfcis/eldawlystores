@@ -1,8 +1,11 @@
+"use client";
+
 import type { OrderStatus } from "@/lib/types/database";
-import { ORDER_STATUS_LABELS } from "@/lib/account/order-status";
 import { cn } from "@/lib/utils/cn";
+import { useI18n } from "@/components/i18n/locale-provider";
 
 export function OrderStatusChip({ status, className }: { status: OrderStatus; className?: string }) {
+  const { messages } = useI18n();
   return (
     <span
       className={cn(
@@ -10,7 +13,7 @@ export function OrderStatusChip({ status, className }: { status: OrderStatus; cl
         className
       )}
     >
-      {ORDER_STATUS_LABELS[status]}
+      {messages.status[status]}
     </span>
   );
 }

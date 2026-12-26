@@ -2,14 +2,18 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { authErrorMessage } from "@/lib/auth/errors";
 import { notify } from "@/lib/feedback/notify";
 import { continueWithGoogle } from "@/lib/auth/google";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { useI18n } from "@/components/i18n/locale-provider";
 
 export function SignupForm() {
+  const router = useRouter();
+  const { locale, messages } = useI18n();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
@@ -23,7 +27,7 @@ export function SignupForm() {
     setError("");
 
     if (!isSupabaseConfigured()) {
-      setError("التسجيل غير متاح — Supabase غير مُعد");
+      setError(messages.account.signupUnavailable);
       setLoading(false);
       return;
     }
@@ -37,20 +41,20 @@ export function SignupForm() {
         options: { data: { full_name: fullName } },
       });
       if (authError) {
-        setError(authErrorMessage(authError));
+        setError(authErrorMessage(authError, locale));
         return;
       }
       const confirmed = Boolean(data.user?.email_confirmed_at);
       if (data.session && confirmed) {
-        window.location.href = "/account";
+        router.push("/account");
         return;
       }
       if (data.session) {
         await supabase.auth.signOut();
       }
-      notify.info("تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيد الحساب.");
+      notify.info(messages.account.signupConfirm);
     } catch {
-      setError(authErrorMessage(null));
+      setError(authErrorMessage(null, locale));
     } finally {
       setLoading(false);
     }
@@ -60,7 +64,7 @@ export function SignupForm() {
     setError("");
     setGoogleLoading(true);
     try {
-      await continueWithGoogle(setError);
+      await continueWithGoogle(setError, locale);
     } finally {
       setGoogleLoading(false);
     }
@@ -68,26 +72,27 @@ export function SignupForm() {
 
   return (
     <div className="max-w-md mx-auto space-y-6 py-8">
-      <h1 className="text-2xl font-bold text-center">إنشاء حساب</h1>
+      <h1 className="text-2xl font-bold text-center">{messages.account.signupTitle}</h1>
+      <p className="text-center text-[14px] text-graphite">{messages.account.signupLead}</p>
       <form onSubmit={handleSignup} className="space-y-4">
-        <Input placeholder="الاسم الكامل" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
-        <Input type="email" placeholder="البريد الإلكتروني" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        <Input type="password" placeholder="كلمة المرور (8 أحرف على الأقل)" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} required />
+        <Input placeholder={messages.checkout.fullName} value={fullName} onChange={(e) => setFullName(e.target.value)} required />
+        <Input type="email" placeholder={messages.account.email} value={email} onChange={(e) => setEmail(e.target.value)} required />
+        <Input type="password" placeholder={messages.account.passwordHint} value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} required />
         {error && <p className="text-ember-red text-sm">{error}</p>}
         <Button type="submit" className="w-full" disabled={loading}>
-          {loading ? "جاري التسجيل..." : "إنشاء حساب"}
+          {loading ? messages.account.signingUp : messages.account.signupTitle}
         </Button>
       </form>
       <div className="relative">
         <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-mist" /></div>
-        <div className="relative flex justify-center text-xs"><span className="bg-fog px-2 text-graphite">أو</span></div>
+            <div className="relative flex justify-center text-xs"><span className="bg-fog px-2 text-graphite">{messages.common.or}</span></div>
       </div>
       <Button type="button" variant="outline" className="w-full" onClick={handleGoogleLogin} disabled={googleLoading}>
-        المتابعة بحساب Google
+        {messages.account.google}
       </Button>
       <p className="text-center text-sm text-graphite">
-        لديك حساب؟{" "}
-        <Link href="/account/login" className="text-carbon-ink hover:underline">تسجيل الدخول</Link>
+        {messages.account.haveAccount}{" "}
+        <Link href="/account/login" className="text-carbon-ink hover:underline">{messages.account.loginTitle}</Link>
       </p>
     </div>
   );

@@ -1,0 +1,1 @@
+export const STORE_PUBLIC_CACHE_TAG = "store-public";

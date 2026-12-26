@@ -13,23 +13,24 @@ import {
   Tag,
   type LucideIcon,
 } from "lucide-react";
-
-const navItems: { href: string; label: string; icon: LucideIcon }[] = [
-  { href: "/admin", label: "لوحة التحكم", icon: LayoutDashboard },
-  { href: "/admin/orders", label: "الطلبات", icon: ShoppingBag },
-  { href: "/admin/products", label: "المنتجات", icon: Package },
-  { href: "/admin/categories", label: "الفئات", icon: Layers },
-  { href: "/admin/brands", label: "العلامات", icon: Tag },
-  { href: "/admin/promotions", label: "العروض", icon: BadgePercent },
-  { href: "/admin/homepage", label: "الصفحة الرئيسية", icon: House },
-  { href: "/admin/settings", label: "الإعدادات", icon: Settings },
-];
+import { useI18n } from "@/components/i18n/locale-provider";
 
 export function AdminNav() {
   const pathname = usePathname();
+  const { messages } = useI18n();
+  const navItems: { href: string; label: string; icon: LucideIcon }[] = [
+    { href: "/admin", label: messages.admin.dashboard, icon: LayoutDashboard },
+    { href: "/admin/orders", label: messages.admin.orders, icon: ShoppingBag },
+    { href: "/admin/products", label: messages.admin.products, icon: Package },
+    { href: "/admin/categories", label: messages.admin.categories, icon: Layers },
+    { href: "/admin/brands", label: messages.admin.brands, icon: Tag },
+    { href: "/admin/promotions", label: messages.admin.promotions, icon: BadgePercent },
+    { href: "/admin/homepage", label: messages.admin.homepage, icon: House },
+    { href: "/admin/settings", label: messages.admin.settings, icon: Settings },
+  ];
 
   return (
-    <nav className="flex flex-1 flex-col gap-1 px-3" aria-label="التنقل في لوحة الإدارة">
+    <nav className="flex flex-1 flex-col gap-1 px-3" aria-label={messages.admin.navLabel}>
       {navItems.map((item) => {
         const Icon = item.icon;
         const active = item.href === "/admin" ? pathname === "/admin" : pathname === item.href || pathname.startsWith(`${item.href}/`);

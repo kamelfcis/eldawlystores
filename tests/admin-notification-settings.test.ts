@@ -24,6 +24,8 @@ const { assertAdminMock, revalidatePathMock, maybeSingleMock, insertMock, update
 
 vi.mock("next/cache", () => ({
   revalidatePath: revalidatePathMock,
+  updateTag: vi.fn(),
+  unstable_cache: <T extends () => Promise<unknown>>(fn: T) => fn,
 }));
 
 vi.mock("next/navigation", () => ({

@@ -77,7 +77,7 @@ export async function getAccountMenu(): Promise<AccountMenu | null> {
 
 export async function assertAdmin(): Promise<{ userId: string }> {
   const session = await getSessionRole();
-  if (!session) redirect("/account/login");
+  if (!session) redirect("/admin/login");
   if (session.role !== "admin") redirect("/");
   return { userId: session.userId };
 }

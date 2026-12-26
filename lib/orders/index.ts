@@ -1,6 +1,6 @@
 import { arabicDbError } from "@/lib/admin/errors";
 import type { Json, OrderStatus } from "@/lib/types/database";
-import { sendOrderEmail } from "@/lib/email";
+import { sendOrderEmail, type OrderEmailAddress } from "@/lib/email";
 import { formatMoney } from "@/lib/money";
 import { log } from "@/lib/logging";
 import { isServiceRoleConfigured } from "@/lib/supabase/service-role";
@@ -15,7 +15,9 @@ import {
   type TrendOrderRow,
 } from "@/lib/orders/trends";
 import { validTransitions } from "@/lib/orders/transitions";
-import { loadOrderItemImageUrls, PLACEHOLDER_PRODUCT_IMAGE } from "@/lib/orders/variant-images";
+import { loadOrderItemImageUrls, loadVariantProductNames, localizedOrderItemName, PLACEHOLDER_PRODUCT_IMAGE } from "@/lib/orders/variant-images";
+import { governorateLabel } from "@/lib/i18n/governorates";
+import { getLocale } from "@/lib/i18n/server";
 
 export type { AdminDayPoint } from "@/lib/orders/trends";
 export { allowedOrderStatuses, validTransitions } from "@/lib/orders/transitions";
@@ -82,6 +84,19 @@ export async function updateOrderStatus(
   return { success: true };
 }
 
+function guestAddress(value: Json | null | undefined): GuestOrder["shipping_address"] {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const record = value as Record<string, Json | undefined>;
+  const text = (key: string) => (typeof record[key] === "string" ? record[key] : undefined);
+  return {
+    governorate: text("governorate"),
+    city: text("city"),
+    street: text("street"),
+    building: text("building"),
+    floor: text("floor"),
+  };
+}
+
 export interface GuestOrderItem {
   id: string;
   product_name: string;
@@ -95,6 +110,16 @@ export interface GuestOrder {
   order_number: string;
   status: OrderStatus;
   customer_name: string;
+  customer_email: string;
+  customer_phone: string;
+  payment_method: string;
+  shipping_address: {
+    governorate?: string;
+    city?: string;
+    street?: string;
+    building?: string;
+    floor?: string;
+  };
   subtotal_piasters: number;
   shipping_piasters: number;
   discount_piasters: number;
@@ -116,7 +141,7 @@ export async function getOrderByAccessToken(token: string): Promise<GuestOrderLo
   const { data, error } = await supabase
     .from("orders")
     .select(
-      "id, order_number, status, customer_name, subtotal_piasters, shipping_piasters, discount_piasters, total_piasters, created_at, order_items(id, product_name, variant_sku, unit_price_piasters, quantity)"
+      "id, order_number, status, customer_name, customer_email, customer_phone, payment_method, shipping_address, subtotal_piasters, shipping_piasters, discount_piasters, total_piasters, created_at, order_items(id, variant_id, product_name, variant_sku, unit_price_piasters, quantity)"
     )
     .eq("access_token", token)
     .maybeSingle();
@@ -124,7 +149,19 @@ export async function getOrderByAccessToken(token: string): Promise<GuestOrderLo
   if (error || !data) return { status: "missing" };
 
   const items = data.order_items;
-  const orderItems = Array.isArray(items) ? items : items ? [items] : [];
+  const rawItems = Array.isArray(items) ? items : items ? [items] : [];
+  const locale = await getLocale();
+  const namesByVariant = await loadVariantProductNames(
+    supabase,
+    rawItems.map((item) => item.variant_id)
+  );
+  const orderItems = rawItems.map((item) => ({
+    id: item.id,
+    product_name: localizedOrderItemName(item.product_name, namesByVariant.get(item.variant_id), locale),
+    variant_sku: item.variant_sku,
+    unit_price_piasters: item.unit_price_piasters,
+    quantity: item.quantity,
+  }));
 
   return {
     status: "found",
@@ -133,6 +170,10 @@ export async function getOrderByAccessToken(token: string): Promise<GuestOrderLo
       order_number: data.order_number,
       status: data.status,
       customer_name: data.customer_name,
+      customer_email: data.customer_email,
+      customer_phone: data.customer_phone,
+      payment_method: data.payment_method,
+      shipping_address: guestAddress(data.shipping_address),
       subtotal_piasters: data.subtotal_piasters,
       shipping_piasters: data.shipping_piasters,
       discount_piasters: data.discount_piasters,
@@ -194,6 +235,8 @@ export interface AdminOrderDetail {
   totalPiasters: number;
   createdAt: string;
   addressLines: string[];
+  shippingAddress: OrderEmailAddress;
+  paymentMethod: string;
   items: AdminOrderItem[];
   history: AdminOrderHistoryEntry[];
 }
@@ -205,7 +248,7 @@ export interface AdminMetrics {
   revenuePiasters: number;
   averageOrderPiasters: number;
   lowStockCount: number;
-  lowStock: { id: string; productId: string; sku: string; stock: number; product: string }[];
+  lowStock: { id: string; productId: string; sku: string; stock: number; product: string; productEn: string }[];
   error: string | null;
 }
 
@@ -239,21 +282,26 @@ function cairoDayStartIso(now = new Date()): string {
   return `${parts}T00:00:00+03:00`;
 }
 
-function addressLines(value: Json): string[] {
+function addressLines(value: Json, locale: "ar" | "en"): string[] {
   if (!value || typeof value !== "object" || Array.isArray(value)) return [];
   const row = value as Record<string, Json | undefined>;
-  const fields: Array<[string, string]> = [
-    ["governorate", "المحافظة"],
-    ["city", "المدينة"],
-    ["area", "المنطقة"],
-    ["street", "الشارع"],
-    ["building", "المبنى"],
-    ["floor", "الدور"],
-    ["phone", "الهاتف"],
+  const copy = locale === "en"
+    ? { governorate: "Governorate", city: "City", area: "Area", street: "Street", building: "Building", floor: "Floor", phone: "Phone" }
+    : { governorate: "المحافظة", city: "المدينة", area: "المنطقة", street: "الشارع", building: "المبنى", floor: "الدور", phone: "الهاتف" };
+  const fields: Array<[keyof typeof copy, string]> = [
+    ["governorate", copy.governorate],
+    ["city", copy.city],
+    ["area", copy.area],
+    ["street", copy.street],
+    ["building", copy.building],
+    ["floor", copy.floor],
+    ["phone", copy.phone],
   ];
   return fields.flatMap(([key, label]) => {
     const entry = row[key];
-    return typeof entry === "string" && entry.trim() ? [`${label}: ${entry.trim()}`] : [];
+    if (typeof entry !== "string" || !entry.trim()) return [];
+    const text = key === "governorate" ? governorateLabel(entry.trim(), locale) : entry.trim();
+    return [`${label}: ${text}`];
   });
 }
 
@@ -433,7 +481,7 @@ export async function getAdminOrder(orderId: string): Promise<{ order: AdminOrde
   const [orderResult, itemsResult, historyResult] = await Promise.all([
     supabase
       .from("orders")
-      .select("id, order_number, customer_name, customer_phone, customer_email, status, subtotal_piasters, shipping_piasters, discount_piasters, total_piasters, shipping_address, created_at")
+      .select("id, order_number, customer_name, customer_phone, customer_email, payment_method, status, subtotal_piasters, shipping_piasters, discount_piasters, total_piasters, shipping_address, created_at")
       .eq("id", orderId)
       .maybeSingle(),
     supabase
@@ -459,10 +507,17 @@ export async function getAdminOrder(orderId: string): Promise<{ order: AdminOrde
   });
 
   const rawItems = itemsResult.data ?? [];
-  const imageByVariant = await loadOrderItemImageUrls(
-    supabase,
-    rawItems.map((item) => item.variant_id)
-  );
+  const locale = await getLocale();
+  const [imageByVariant, namesByVariant] = await Promise.all([
+    loadOrderItemImageUrls(
+      supabase,
+      rawItems.map((item) => item.variant_id)
+    ),
+    loadVariantProductNames(
+      supabase,
+      rawItems.map((item) => item.variant_id)
+    ),
+  ]);
 
   return {
     order: {
@@ -477,10 +532,12 @@ export async function getAdminOrder(orderId: string): Promise<{ order: AdminOrde
       discountPiasters: order.discount_piasters,
       totalPiasters: order.total_piasters,
       createdAt: order.created_at,
-      addressLines: addressLines(order.shipping_address),
+      addressLines: addressLines(order.shipping_address, locale),
+      shippingAddress: guestAddress(order.shipping_address),
+      paymentMethod: order.payment_method,
       items: rawItems.map((item) => ({
         id: item.id,
-        productName: item.product_name,
+        productName: localizedOrderItemName(item.product_name, namesByVariant.get(item.variant_id), locale),
         sku: item.variant_sku,
         quantity: item.quantity,
         unitPricePiasters: item.unit_price_piasters,

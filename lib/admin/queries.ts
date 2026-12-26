@@ -26,8 +26,10 @@ export interface AdminProductImage {
 export interface AdminProductRow {
   id: string;
   name_ar: string;
+  name_en: string | null;
   slug: string;
   description_ar: string | null;
+  description_en: string | null;
   category_id: string;
   brand_id: string | null;
   status: ProductStatus;
@@ -54,13 +56,15 @@ export interface AdminCatalogFilters {
 }
 
 const productSelect =
-  "id, name_ar, slug, description_ar, category_id, brand_id, status, document, created_at, variants:product_variants(id, sku, price_piasters, compare_at_piasters, stock, is_default), images:product_images(id, url, sort_order)";
+  "id, name_ar, name_en, slug, description_ar, description_en, category_id, brand_id, status, document, created_at, variants:product_variants(id, sku, price_piasters, compare_at_piasters, stock, is_default), images:product_images(id, url, sort_order)";
 
 type AdminProductQueryRow = {
   id: string;
   name_ar: string;
+  name_en: string | null;
   slug: string;
   description_ar: string | null;
+  description_en: string | null;
   category_id: string;
   brand_id: string | null;
   status: ProductStatus;
@@ -85,8 +89,10 @@ function mapAdminProduct(product: AdminProductQueryRow): AdminProductRow {
   return {
     id: product.id,
     name_ar: product.name_ar,
+    name_en: product.name_en ?? null,
     slug: product.slug,
     description_ar: product.description_ar,
+    description_en: product.description_en ?? null,
     category_id: product.category_id,
     brand_id: product.brand_id,
     status: product.status,
@@ -185,8 +191,8 @@ export async function getAdminCatalog(filters: AdminCatalogFilters = {}) {
   const supabase = await createClient();
 
   const [categoriesResult, brandsResult, variantMatch] = await Promise.all([
-    supabase.from("categories").select("id, name_ar, slug, description_ar, image_url, sort_order").order("sort_order"),
-    supabase.from("brands").select("id, name, slug, logo_url").order("name"),
+    supabase.from("categories").select("id, name_ar, name_en, slug, description_ar, description_en, image_url, sort_order").order("sort_order"),
+    supabase.from("brands").select("id, name, name_ar, slug, logo_url").order("name"),
     findDefaultVariantProductIds(supabase, filters),
   ]);
 
@@ -213,7 +219,10 @@ export async function getAdminCatalog(filters: AdminCatalogFilters = {}) {
         .from("products")
         .select(productSelect)
         .order("created_at", { ascending: false });
-      if (filters.name) query = query.ilike("name_ar", `%${escapeIlike(filters.name)}%`);
+      if (filters.name) {
+        const q = escapeIlike(filters.name);
+        query = query.or(`name_ar.ilike.%${q}%,name_en.ilike.%${q}%`);
+      }
       if (filters.categoryId) query = query.eq("category_id", filters.categoryId);
       if (filters.brandId) query = query.eq("brand_id", filters.brandId);
       if (filters.status) query = query.eq("status", filters.status);
@@ -256,7 +265,7 @@ export async function getLowStock(limit = 20) {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("product_variants")
-    .select("id, sku, stock, product_id, products(id, name_ar)")
+    .select("id, sku, stock, product_id, products(id, name_ar, name_en)")
     .lte("stock", 5)
     .order("stock", { ascending: true })
     .limit(limit);
@@ -273,7 +282,7 @@ export async function getLowStock(limit = 20) {
     sku: string;
     stock: number;
     product_id: string;
-    products: { id: string; name_ar: string } | { id: string; name_ar: string }[] | null;
+    products: { id: string; name_ar: string; name_en: string | null } | { id: string; name_ar: string; name_en: string | null }[] | null;
   }>).map((row) => {
     const product = Array.isArray(row.products) ? row.products[0] : row.products;
     return {
@@ -281,7 +290,8 @@ export async function getLowStock(limit = 20) {
       productId: row.product_id || product?.id || "",
       sku: row.sku,
       stock: row.stock,
-      product: product?.name_ar ?? "منتج",
+      product: product?.name_ar ?? product?.name_en ?? "منتج",
+      productEn: product?.name_en ?? product?.name_ar ?? "Product",
     };
   });
 
@@ -324,7 +334,7 @@ export async function getAdminBanners() {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("homepage_banners")
-    .select("id, title_ar, subtitle_ar, link_url, image_url, sort_order, is_active, type")
+    .select("id, title_ar, title_en, subtitle_ar, subtitle_en, link_url, image_url, sort_order, is_active, type")
     .order("sort_order");
   return { banners: data ?? [], error: arabicDbError(error) };
 }
@@ -332,6 +342,7 @@ export async function getAdminBanners() {
 export interface AdminCategoryOption {
   id: string;
   name_ar: string;
+  name_en: string | null;
   slug: string;
 }
 
@@ -340,7 +351,7 @@ export async function getAdminCategoryOptions() {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("categories")
-    .select("id, name_ar, slug")
+    .select("id, name_ar, name_en, slug")
     .order("sort_order");
   return { categories: (data ?? []) as AdminCategoryOption[], error: arabicDbError(error) };
 }
@@ -348,6 +359,7 @@ export async function getAdminCategoryOptions() {
 export interface AdminProductSearchRow {
   id: string;
   name_ar: string;
+  name_en: string | null;
   slug: string;
   image_url: string | null;
 }
@@ -360,8 +372,8 @@ export async function searchAdminProducts(query: string, limit = 8) {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("products")
-    .select("id, name_ar, slug, images:product_images(url, sort_order)")
-    .ilike("name_ar", `%${escapeIlike(q)}%`)
+    .select("id, name_ar, name_en, slug, images:product_images(url, sort_order)")
+    .or(`name_ar.ilike.%${escapeIlike(q)}%,name_en.ilike.%${escapeIlike(q)}%`)
     .order("name_ar")
     .limit(limit);
 
@@ -370,6 +382,7 @@ export async function searchAdminProducts(query: string, limit = 8) {
   const products = ((data ?? []) as unknown as Array<{
     id: string;
     name_ar: string;
+    name_en: string | null;
     slug: string;
     images: Array<{ url: string; sort_order: number }> | null;
   }>).map((row) => {
@@ -377,6 +390,7 @@ export async function searchAdminProducts(query: string, limit = 8) {
     return {
       id: row.id,
       name_ar: row.name_ar,
+      name_en: row.name_en ?? null,
       slug: row.slug,
       image_url: images[0]?.url ?? null,
     } satisfies AdminProductSearchRow;

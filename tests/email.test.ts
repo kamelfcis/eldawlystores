@@ -213,7 +213,7 @@ describe("sendOrderEmail", () => {
     const html = sendMock.mock.calls[0]?.[0]?.html as string;
     expect(html).toContain("01012345678");
     expect(html).toContain("<table");
-    expect(html).toContain("#a92222");
+    expect(html).toContain("#1846d1");
     expect(html).toContain('lang="ar"');
   });
 
@@ -221,7 +221,7 @@ describe("sendOrderEmail", () => {
     brandingMock.mockResolvedValue({ logoUrl: "https://cdn.example/wordmark.svg" });
     await sendOrderEmail("order-confirmed-customer", orderMail);
     const html = sendMock.mock.calls[0]?.[0]?.html as string;
-    expect(html).toContain("#1a211e");
+    expect(html).toContain("#1d1d1f");
     expect(html).toContain('src="https://cdn.example/wordmark.svg"');
     expect(html).toContain('alt="EldawlY"');
     expect(html).toContain('width="148"');
@@ -231,7 +231,7 @@ describe("sendOrderEmail", () => {
     expect(html).toContain("display:block");
     expect(html).toContain(">EldawlY</div>");
     expect(html).toContain("color:#ffffff");
-    expect(html).toContain('bgcolor="#a92222"');
+    expect(html).toContain('bgcolor="#1846d1"');
     expect(html).toContain('height="4"');
     expect(html).toContain("table-layout:fixed");
     expect(html).not.toContain("#7d1414");
@@ -598,7 +598,7 @@ describe("customer confirmation html", () => {
     expect(withFloor.html).toContain("01099999999");
     expect(withFloor.html).toContain("الدفع عند الاستلام");
     expect(withFloor.html).toContain("قيد الانتظار");
-    expect(withFloor.text).toContain("العنوان: القاهرة، مدينة نصر، عباس العقاد، 12، 3");
+    expect(withFloor.text).toContain("القاهرة، مدينة نصر، عباس العقاد، مبنى 12، دور 3");
     expect(withFloor.text).toContain("الهاتف: 01099999999");
 
     const without = buildOrderEmailHtml("new-order-admin", {
@@ -611,7 +611,7 @@ describe("customer confirmation html", () => {
         floor: "",
       },
     });
-    expect(without.text).toContain("العنوان: القاهرة، مدينة نصر، عباس العقاد");
+    expect(without.text).toContain("القاهرة، مدينة نصر، عباس العقاد");
     expect(without.text).not.toContain("عباس العقاد،");
   });
 
@@ -621,7 +621,7 @@ describe("customer confirmation html", () => {
       status: "shipped",
     });
     expect(payload.html).not.toContain("<table");
-    expect(payload.html).not.toContain("#1a211e");
+    expect(payload.html).not.toContain("#1d1d1f");
     expect(payload.html).not.toContain(EMAIL_LOGO_FALLBACK);
     expect(payload.html).toContain("تم شحن طلبك #DOLY-1");
     expect(payload.html).toContain("الحالة: shipped");

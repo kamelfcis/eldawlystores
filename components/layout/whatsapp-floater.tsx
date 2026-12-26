@@ -1,34 +1,46 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { useI18n } from "@/components/i18n/locale-provider";
+import { interpolate } from "@/lib/i18n/messages";
 
-function buildPrefill(pathname: string): string {
+function buildPrefill(
+  pathname: string,
+  hello: string,
+  productTemplate: string,
+  productName?: string,
+  href?: string
+): string {
   const isPdp = /^\/products\/[^/]+$/.test(pathname);
-  if (isPdp && typeof window !== "undefined") {
-    const productName = document.title.split(" | ")[0]?.trim() || "هذا المنتج";
-    return `مرحبا، أريد الاستفسار عن ${productName}\n${window.location.href}`;
+  if (isPdp && productName && href) {
+    return `${interpolate(productTemplate, { name: productName })}\n${href}`;
   }
-  return "مرحبا، أريد الاستفسار من متجر Doly Stores";
+  return hello;
 }
 
 /** Paper floater with WhatsApp green mark. Renders nothing when phone is empty. */
 export function WhatsAppFloater({ phone }: { phone: string | null }) {
   const pathname = usePathname() ?? "/";
+  const { messages } = useI18n();
 
   if (!phone) return null;
 
-  const href = `https://wa.me/20${phone.slice(1)}?text=${encodeURIComponent(buildPrefill(pathname))}`;
+  const href = `https://wa.me/20${phone.slice(1)}?text=${encodeURIComponent(
+    buildPrefill(pathname, messages.footer.whatsappHello, messages.product.whatsappPrefill)
+  )}`;
 
   return (
     <a
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label="تواصل عبر واتساب"
-      className="fixed start-4 bottom-20 z-40 flex h-12 w-12 items-center justify-center rounded-[8px] border border-retail-line bg-paper-white text-[#128C7E] shadow-[0_8px_24px_rgb(26_33_30/0.06)] transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-1 focus-visible:outline-retail-ink md:bottom-6"
+      aria-label={messages.footer.whatsapp}
+      className="fixed start-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-[#25D366] text-white shadow-[0_8px_24px_rgb(29_29_31/0.16)] transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary bottom-[calc(1.25rem+var(--safe-bottom))]"
       onClick={(event) => {
-        // Rebuild prefill at click so PDP title/URL are current.
-        event.currentTarget.href = `https://wa.me/20${phone.slice(1)}?text=${encodeURIComponent(buildPrefill(pathname))}`;
+        const productName = document.title.split(" | ")[0]?.trim();
+        event.currentTarget.href = `https://wa.me/20${phone.slice(1)}?text=${encodeURIComponent(
+          buildPrefill(pathname, messages.footer.whatsappHello, messages.product.whatsappPrefill, productName, window.location.href)
+        )}`;
       }}
     >
       <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden fill="currentColor">

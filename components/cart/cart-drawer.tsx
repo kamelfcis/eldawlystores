@@ -1,29 +1,41 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ShoppingCart } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/components/cart/cart-provider";
-import { formatMoney } from "@/lib/money";
+import { useI18n } from "@/components/i18n/locale-provider";
+import { cartItemName } from "@/lib/catalog/locale";
+
+function useMounted() {
+  return useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
+}
 
 export function CartDrawerTrigger({ className }: { className?: string }) {
   const { itemCount } = useCart();
+  const { messages } = useI18n();
+  const mounted = useMounted();
   const [open, setOpen] = useState(false);
 
   return (
     <>
       <button
         type="button"
-        className={className ?? "relative p-2 text-carbon-ink hover:opacity-70 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-carbon-ink"}
-        aria-label="السلة"
+        className={className ?? "relative inline-flex h-10 items-center gap-2 rounded-full bg-primary px-4 text-[14px] font-medium text-paper-white shadow-sm hover:bg-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"}
+        aria-label={messages.nav.cart}
         onClick={() => setOpen(true)}
       >
-        <ShoppingCart className="h-5 w-5" strokeWidth={1.5} />
-        {itemCount > 0 ? (
-          <span className="absolute -top-0.5 -left-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-carbon-ink px-1 text-[10px] text-paper-white">
+        <ShoppingCart className="h-5 w-5" strokeWidth={1.75} />
+        <span className="hidden sm:inline">{messages.nav.cart}</span>
+        {mounted && itemCount > 0 ? (
+          <span className="absolute -top-1 -start-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-retail-red px-1 text-[10px] text-paper-white">
             {itemCount}
           </span>
         ) : null}
@@ -34,7 +46,8 @@ export function CartDrawerTrigger({ className }: { className?: string }) {
 }
 
 export function CartDrawer({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const { cart, totalPiasters, updateQuantity, removeItem } = useCart();
+  const { cart, ready, totalPiasters, updateQuantity, removeItem } = useCart();
+  const { locale, messages, money } = useI18n();
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -44,14 +57,18 @@ export function CartDrawer({ open, onOpenChange }: { open: boolean; onOpenChange
       >
         <div className="flex h-full flex-col">
           <DialogHeader className="border-b border-mist px-4 py-4 text-start">
-            <DialogTitle>سلة التسوق</DialogTitle>
+            <DialogTitle>{messages.cart.title}</DialogTitle>
           </DialogHeader>
 
-          {cart.items.length === 0 ? (
+          {!ready ? (
+            <div className="flex flex-1 items-center justify-center px-4 py-12 text-center">
+              <p className="text-sm text-graphite" role="status">{messages.cart.loading}</p>
+            </div>
+          ) : cart.items.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-4 px-4 py-12 text-center">
-              <p className="text-graphite">سلتك فارغة</p>
+              <p className="text-graphite">{messages.cart.empty}</p>
               <Button asChild variant="outline" onClick={() => onOpenChange(false)}>
-                <Link href="/products">تسوق الآن</Link>
+                <Link href="/products">{messages.cart.shopNow}</Link>
               </Button>
             </div>
           ) : (
@@ -60,7 +77,7 @@ export function CartDrawer({ open, onOpenChange }: { open: boolean; onOpenChange
                 {cart.items.map((item) => (
                   <li key={item.variantId} className="flex gap-3 border-b border-mist pb-3">
                     <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-[4px] bg-fog">
-                      <Image src={item.imageUrl} alt={item.productName} fill className="object-contain p-1" />
+                      <Image src={item.imageUrl} alt={cartItemName(item, locale)} fill className="object-contain p-1" />
                     </div>
                     <div className="min-w-0 flex-1 space-y-1">
                       <Link
@@ -68,15 +85,15 @@ export function CartDrawer({ open, onOpenChange }: { open: boolean; onOpenChange
                         className="line-clamp-2 text-[14px] font-medium hover:underline"
                         onClick={() => onOpenChange(false)}
                       >
-                        {item.productName}
+                        {cartItemName(item, locale)}
                       </Link>
-                      <p className="text-[14px] font-semibold text-retail-red">{formatMoney(item.unitPricePiasters)}</p>
+                      <p className="text-[14px] font-semibold text-retail-red">{money(item.unitPricePiasters)}</p>
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
                           onClick={() => updateQuantity(item.variantId, item.quantity - 1)}
                           className="flex h-7 w-7 items-center justify-center rounded-[4px] border border-mist hover:bg-fog"
-                          aria-label="تقليل الكمية"
+                          aria-label={messages.cart.decrease}
                         >
                           −
                         </button>
@@ -86,7 +103,7 @@ export function CartDrawer({ open, onOpenChange }: { open: boolean; onOpenChange
                           onClick={() => updateQuantity(item.variantId, item.quantity + 1)}
                           disabled={item.quantity >= item.stock}
                           className="flex h-7 w-7 items-center justify-center rounded-[4px] border border-mist hover:bg-fog disabled:opacity-40"
-                          aria-label="زيادة الكمية"
+                          aria-label={messages.cart.increase}
                         >
                           +
                         </button>
@@ -95,7 +112,7 @@ export function CartDrawer({ open, onOpenChange }: { open: boolean; onOpenChange
                           onClick={() => removeItem(item.variantId)}
                           className="ms-auto text-[12px] text-graphite hover:text-carbon-ink hover:underline"
                         >
-                          حذف
+                          {messages.cart.remove}
                         </button>
                       </div>
                     </div>
@@ -104,14 +121,14 @@ export function CartDrawer({ open, onOpenChange }: { open: boolean; onOpenChange
               </ul>
               <div className="space-y-3 border-t border-mist px-4 py-4">
                 <div className="flex justify-between text-[16px] font-bold">
-                  <span>الإجمالي</span>
-                  <span>{formatMoney(totalPiasters)}</span>
+                  <span>{messages.cart.total}</span>
+                  <span>{money(totalPiasters)}</span>
                 </div>
                 <Button asChild className="w-full" size="lg" onClick={() => onOpenChange(false)}>
-                  <Link href="/checkout">إتمام الطلب</Link>
+                  <Link href="/checkout">{messages.cart.checkoutGuest}</Link>
                 </Button>
                 <Button asChild variant="outline" className="w-full" onClick={() => onOpenChange(false)}>
-                  <Link href="/cart">عرض السلة كاملة</Link>
+                  <Link href="/cart">{messages.cart.viewCart}</Link>
                 </Button>
               </div>
             </>

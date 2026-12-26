@@ -4,12 +4,15 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPoi
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { ProductCard } from "@/components/product/product-card";
 import type { ProductWithDetails } from "@/lib/types/database";
+import { useI18n } from "@/components/i18n/locale-provider";
+import { interpolate } from "@/lib/i18n/messages";
 
 interface ProductRailProps {
   products: ProductWithDetails[];
 }
 
 export function ProductRail({ products }: ProductRailProps) {
+  const { messages } = useI18n();
   const scrollerRef = useRef<HTMLDivElement>(null);
   const indexRef = useRef(0);
   const pausedRef = useRef(false);
@@ -119,8 +122,8 @@ export function ProductRail({ products }: ProductRailProps) {
   if (products.length === 0) {
     return (
       <div className="py-16 text-center text-graphite">
-        <p className="text-[16px]">لا توجد منتجات</p>
-        <p className="mt-2 text-[14px]">جرب تغيير الفلاتر أو البحث</p>
+        <p className="text-[16px]">{messages.product.noProducts}</p>
+        <p className="mt-2 text-[14px]">{messages.product.tryFilters}</p>
       </div>
     );
   }
@@ -153,7 +156,7 @@ export function ProductRail({ products }: ProductRailProps) {
       <div className="hidden items-center justify-end gap-1 md:flex">
         <button
           type="button"
-          aria-label="المنتج السابق"
+          aria-label={messages.product.previous}
           disabled={!canScroll}
           onClick={() => go(-1)}
           className="flex h-10 w-10 items-center justify-center rounded-[4px] border border-retail-line text-retail-ink disabled:opacity-40"
@@ -162,7 +165,7 @@ export function ProductRail({ products }: ProductRailProps) {
         </button>
         <button
           type="button"
-          aria-label="المنتج التالي"
+          aria-label={messages.product.next}
           disabled={!canScroll}
           onClick={() => go(1)}
           className="flex h-10 w-10 items-center justify-center rounded-[4px] border border-retail-line text-retail-ink disabled:opacity-40"
@@ -181,28 +184,30 @@ export function ProductRail({ products }: ProductRailProps) {
             data-rail-card
             className="w-[min(280px,78vw)] shrink-0 snap-start md:w-[calc((100%-48px)/3)] lg:w-[calc((100%-72px)/4)] xl:w-[calc((100%-96px)/5)]"
           >
-            <ProductCard product={product} />
+            <ProductCard product={product} showAltImage={false} />
           </div>
         ))}
       </div>
 
       {canScroll && (
-        <div className="flex items-center justify-center gap-2" role="tablist" aria-label="موضع المنتجات">
+        <div className="flex items-center justify-center gap-2" role="tablist" aria-label={messages.product.railPosition}>
           {products.map((product, dot) => (
             <button
               key={product.id}
               type="button"
               role="tab"
               aria-selected={dot === index}
-              aria-label={`المنتج ${dot + 1}`}
+              aria-label={interpolate(messages.product.productN, { n: dot + 1 })}
               onClick={() => {
                 const distance = Math.abs(dot - indexRef.current);
                 indexRef.current = dot;
                 setIndex(dot);
                 alignTo(dot, reduced || distance > 1 ? "auto" : "smooth");
               }}
-              className={dot === index ? "h-2 w-2 rounded-full bg-carbon-ink" : "h-2 w-2 rounded-full bg-ash-border"}
-            />
+              className="flex size-11 items-center justify-center"
+            >
+              <span className={dot === index ? "block h-2 w-2 rounded-full bg-primary" : "block h-2 w-2 rounded-full bg-retail-line"} />
+            </button>
           ))}
         </div>
       )}

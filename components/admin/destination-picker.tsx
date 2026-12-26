@@ -12,18 +12,11 @@ import {
   inferDestinationKind,
   productDestinationPath,
   slugFromCategoryPath,
-  slugFromProductPath,
   type DestinationKind,
 } from "@/lib/admin/destination-url";
 import { cn } from "@/lib/utils/cn";
-
-const kindLabels: Record<DestinationKind, string> = {
-  home: "الرئيسية",
-  products: "كل المنتجات",
-  product: "منتج",
-  category: "قسم",
-  custom: "رابط مخصص",
-};
+import { useI18n } from "@/components/i18n/locale-provider";
+import { localizeAdminError } from "@/lib/i18n/admin-errors";
 
 export function DestinationPicker({
   categories,
@@ -36,6 +29,28 @@ export function DestinationPicker({
   onChange: (url: string) => void;
   name?: string;
 }) {
+  return <DestinationPickerInner categories={categories} value={value} onChange={onChange} name={name} />;
+}
+
+function DestinationPickerInner({
+  categories,
+  value,
+  onChange,
+  name = "link_url",
+}: {
+  categories: AdminCategoryOption[];
+  value: string;
+  onChange: (url: string) => void;
+  name?: string;
+}) {
+  const { locale, messages } = useI18n();
+  const kindLabels: Record<DestinationKind, string> = {
+    home: messages.admin.destHome,
+    products: messages.admin.destProducts,
+    product: messages.admin.destProduct,
+    category: messages.admin.destCategory,
+    custom: messages.admin.destCustom,
+  };
   const [kind, setKind] = useState<DestinationKind>(() => inferDestinationKind(value));
   const [customPath, setCustomPath] = useState(() => (inferDestinationKind(value) === "custom" ? value : ""));
   const [categorySlug, setCategorySlug] = useState(() => {
@@ -52,43 +67,28 @@ export function DestinationPicker({
   const listId = useId();
 
   useEffect(() => {
-    const nextKind = inferDestinationKind(value);
-    setKind(nextKind);
-    if (nextKind === "custom") setCustomPath(value);
-    if (nextKind === "category") setCategorySlug(slugFromCategoryPath(value) || categories[0]?.slug || "");
-    if (nextKind === "product") {
-      const slug = slugFromProductPath(value);
-      setSelectedProduct((current) =>
-        current?.slug === slug ? current : { id: slug, name_ar: slug, slug, image_url: null }
-      );
-    }
-    if (nextKind === "home" || nextKind === "products") {
-      setSelectedProduct(null);
-    }
-  }, [value, categories]);
-
-  useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedQuery(productQuery.trim()), 300);
     return () => window.clearTimeout(timer);
   }, [productQuery]);
 
+  const searchActive = productDialogOpen && debouncedQuery.length >= 2;
+  const displayedResults = searchActive ? productResults : [];
+  const displayedLoading = searchActive && productLoading;
+  const displayedError = searchActive ? productError : null;
+
   useEffect(() => {
-    if (!productDialogOpen) return;
-    if (debouncedQuery.length < 2) {
-      setProductResults([]);
-      setProductError(null);
-      setProductLoading(false);
-      return;
-    }
+    if (!searchActive) return;
 
     let cancelled = false;
+    /* eslint-disable react-hooks/set-state-in-effect -- begin async product search */
     setProductLoading(true);
     setProductError(null);
+    /* eslint-enable react-hooks/set-state-in-effect */
 
     fetch(`/api/admin/products/search?q=${encodeURIComponent(debouncedQuery)}`)
       .then(async (response) => {
         const payload = (await response.json()) as { products?: AdminProductSearchRow[]; error?: string };
-        if (!response.ok) throw new Error(payload.error ?? "تعذر البحث");
+        if (!response.ok) throw new Error(payload.error ?? messages.admin.searchFailed);
         return payload.products ?? [];
       })
       .then((products) => {
@@ -97,7 +97,7 @@ export function DestinationPicker({
       .catch((error: unknown) => {
         if (!cancelled) {
           setProductResults([]);
-          setProductError(error instanceof Error ? error.message : "تعذر البحث");
+          setProductError(localizeAdminError(error instanceof Error ? error.message : messages.admin.searchFailed, locale));
         }
       })
       .finally(() => {
@@ -107,7 +107,17 @@ export function DestinationPicker({
     return () => {
       cancelled = true;
     };
-  }, [debouncedQuery, productDialogOpen]);
+  }, [debouncedQuery, searchActive, locale, messages.admin.searchFailed]);
+
+  function onProductDialogOpenChange(open: boolean) {
+    setProductDialogOpen(open);
+    if (open) return;
+    setProductQuery("");
+    setDebouncedQuery("");
+    setProductResults([]);
+    setProductError(null);
+    setProductLoading(false);
+  }
 
   function applyKind(nextKind: DestinationKind) {
     setKind(nextKind);
@@ -144,7 +154,7 @@ export function DestinationPicker({
   return (
     <div className="space-y-3">
       <input type="hidden" name={name} value={value} readOnly />
-      <Field label="وجهة الرابط">
+      <Field label={messages.admin.destination}>
         <div className="flex flex-wrap gap-2">
           {(Object.keys(kindLabels) as DestinationKind[]).map((option) => (
             <button
@@ -162,18 +172,18 @@ export function DestinationPicker({
       {kind === "product" ? (
         <div className="space-y-2">
           <Button type="button" variant="outline" className="w-full min-[390px]:w-auto" onClick={() => setProductDialogOpen(true)}>
-            {selectedProduct ? "تغيير المنتج" : "اختيار منتج"}
+            {selectedProduct ? messages.admin.changeProduct : messages.admin.chooseProduct}
           </Button>
           {selectedProduct ? (
-            <p className="text-[14px] text-carbon-ink">{selectedProduct.name_ar}</p>
+            <p className="text-[14px] text-carbon-ink">{selectedProduct.name_ar}{selectedProduct.name_en ? ` / ${selectedProduct.name_en}` : ""}</p>
           ) : (
-            <p className="text-[14px] text-graphite">لم يُحدَّد منتج بعد.</p>
+            <p className="text-[14px] text-graphite">{messages.admin.noProductSelected}</p>
           )}
         </div>
       ) : null}
 
       {kind === "category" ? (
-        <Field label="القسم">
+        <Field label={messages.admin.destCategory}>
           <select
             className={selectClass}
             value={categorySlug}
@@ -183,10 +193,10 @@ export function DestinationPicker({
               onChange(categoryDestinationPath(slug));
             }}
           >
-            {categories.length === 0 ? <option value="">لا توجد أقسام</option> : null}
+            {categories.length === 0 ? <option value="">{messages.admin.noCategoriesOption}</option> : null}
             {categories.map((category) => (
               <option key={category.id} value={category.slug}>
-                {category.name_ar}
+                {category.name_ar}{category.name_en ? ` / ${category.name_en}` : ""}
               </option>
             ))}
           </select>
@@ -194,7 +204,7 @@ export function DestinationPicker({
       ) : null}
 
       {kind === "custom" ? (
-        <Field label="المسار">
+        <Field label={messages.admin.path}>
           <Input
             value={customPath}
             onChange={(event) => {
@@ -213,25 +223,25 @@ export function DestinationPicker({
         {summary || "—"}
       </p>
 
-      <Dialog open={productDialogOpen} onOpenChange={setProductDialogOpen}>
+      <Dialog open={productDialogOpen} onOpenChange={onProductDialogOpenChange}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>بحث المنتجات</DialogTitle>
+            <DialogTitle>{messages.admin.searchProducts}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
             <Input
               value={productQuery}
               onChange={(event) => setProductQuery(event.target.value)}
-              placeholder="اكتب اسم المنتج"
+              placeholder={messages.admin.typeProductName}
               autoFocus
             />
-            {productLoading ? <p className="text-[14px] text-graphite">جارٍ البحث…</p> : null}
-            {productError ? <p className="text-[14px] text-ember-red">{productError}</p> : null}
-            {!productLoading && debouncedQuery.length >= 2 && productResults.length === 0 && !productError ? (
-              <p className="text-[14px] text-graphite">لا توجد نتائج.</p>
+            {displayedLoading ? <p className="text-[14px] text-graphite">{messages.admin.searching}</p> : null}
+            {displayedError ? <p className="text-[14px] text-ember-red">{displayedError}</p> : null}
+            {!displayedLoading && searchActive && displayedResults.length === 0 && !displayedError ? (
+              <p className="text-[14px] text-graphite">{messages.admin.noResults}</p>
             ) : null}
             <ul id={listId} className="max-h-64 space-y-2 overflow-y-auto">
-              {productResults.map((product) => (
+              {displayedResults.map((product) => (
                 <li key={product.id}>
                   <button
                     type="button"
@@ -246,7 +256,7 @@ export function DestinationPicker({
                     ) : (
                       <div className="h-10 w-10 shrink-0 rounded-[4px] border border-mist bg-fog" />
                     )}
-                    <span className="min-w-0 flex-1 truncate text-[14px] text-carbon-ink">{product.name_ar}</span>
+                    <span className="min-w-0 flex-1 truncate text-[14px] text-carbon-ink">{product.name_ar}{product.name_en ? ` / ${product.name_en}` : ""}</span>
                   </button>
                 </li>
               ))}

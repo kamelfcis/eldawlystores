@@ -3,14 +3,13 @@
 import { useState } from "react";
 import Link from "next/link";
 import { announcementGradientCss, type StorefrontBranding } from "@/lib/store-branding";
+import { useI18n } from "@/components/i18n/locale-provider";
 
 export interface AnnouncementMessage {
   title: string;
   href: string | null;
   imageUrl?: string | null;
 }
-
-const FALLBACK = "شحن مجاني للطلبات فوق 5,000 ج.م — دفع عند الاستلام";
 
 function widen(items: AnnouncementMessage[]) {
   if (items.length === 0) return items;
@@ -77,6 +76,7 @@ export function AnnouncementBar({
   messages: AnnouncementMessage[];
   branding: StorefrontBranding;
 }) {
+  const { dir, messages: copy } = useI18n();
   const items = widen(messages.filter((message) => message.title.trim().length > 0));
   const paint = { backgroundImage: announcementGradientCss(branding) };
   const staticBar = !branding.marqueeEnabled;
@@ -87,7 +87,7 @@ export function AnnouncementBar({
         className="ads-bar relative flex h-12 max-h-12 items-center justify-center overflow-hidden px-4 text-center text-[14px] font-bold tracking-[0.038em] text-paper-white"
         style={paint}
       >
-        <p className="relative z-[1]">{FALLBACK}</p>
+        <p className="relative z-[1]">{copy.footer.announcement}</p>
         <span className="ads-bar-sheen" aria-hidden />
       </div>
     );
@@ -96,9 +96,9 @@ export function AnnouncementBar({
   return (
     <div
       className={staticBar ? "ads-bar ads-bar--static h-12 max-h-12 overflow-hidden text-paper-white" : "ads-bar h-12 max-h-12 overflow-hidden text-paper-white"}
-      dir="rtl"
+      dir={dir}
       role="region"
-      aria-label="إعلانات"
+      aria-label={copy.footer.ads}
       style={paint}
     >
       <div className="ads-track relative z-[1] h-12 max-h-12 items-center">

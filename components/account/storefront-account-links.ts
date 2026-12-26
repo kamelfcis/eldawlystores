@@ -1,21 +1,19 @@
+import type { Messages } from "@/lib/i18n/messages";
+
 export type StorefrontAccountLink = { href: string; label: string };
 
-export function guestAccountLinks(): StorefrontAccountLink[] {
-  return [
-    { href: "/account/login", label: "تسجيل الدخول" },
-    { href: "/account/signup", label: "إنشاء حساب" },
-    { href: "/wishlist", label: "المفضلة" },
-  ];
+export function guestAccountLinks(messages: Messages): StorefrontAccountLink[] {
+  return [{ href: "/wishlist", label: messages.nav.wishlist }];
 }
 
-export function signedInAccountLinks(isAdmin: boolean): StorefrontAccountLink[] {
+export function signedInAccountLinks(isAdmin: boolean, messages: Messages): StorefrontAccountLink[] {
   const links: StorefrontAccountLink[] = [
-    { href: "/account", label: "حسابي" },
-    { href: "/account/orders", label: "طلباتي" },
-    { href: "/account/profile", label: "الملف" },
-    { href: "/account/addresses", label: "العناوين" },
-    { href: "/wishlist", label: "المفضلة" },
+    { href: "/account", label: messages.nav.account },
+    { href: "/account/orders", label: messages.nav.orders },
+    { href: "/account/profile", label: messages.nav.profile },
+    { href: "/account/addresses", label: messages.nav.addresses },
+    { href: "/wishlist", label: messages.nav.wishlist },
   ];
-  if (isAdmin) links.push({ href: "/admin", label: "لوحة الإدارة" });
+  if (isAdmin) links.push({ href: "/admin", label: messages.nav.admin });
   return links;
 }

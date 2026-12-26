@@ -6,6 +6,7 @@ import { Button, type ButtonProps } from "@/components/ui/button";
 import { finishOperation, startOperation, type OperationMode } from "@/lib/loading/operations";
 import { cn } from "@/lib/utils/cn";
 import { useDeferredBusy } from "./use-deferred-busy";
+import { useI18n } from "@/components/i18n/locale-provider";
 
 function InlineSpinner() {
   return (
@@ -18,7 +19,7 @@ function InlineSpinner() {
 
 export function LoadingButton({
   pending,
-  pendingLabel = "جارٍ التنفيذ",
+  pendingLabel,
   operationMode = "indeterminate",
   className,
   children,
@@ -29,6 +30,8 @@ export function LoadingButton({
   pendingLabel?: string;
   operationMode?: OperationMode;
 }) {
+  const { messages } = useI18n();
+  const resolvedPendingLabel = pendingLabel ?? messages.loading.working;
   const formStatus = useFormStatus();
   const busy = pending ?? formStatus.pending;
   const showFeedback = useDeferredBusy(busy);
@@ -57,7 +60,7 @@ export function LoadingButton({
           aria-hidden={!showFeedback}
         >
           <InlineSpinner />
-          {pendingLabel}
+          {resolvedPendingLabel}
         </span>
       </span>
     </Button>

@@ -4,9 +4,9 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { Banknote, ChartBar, ChartColumn, type LucideIcon } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { formatMoney } from "@/lib/money";
 import { seriesHasOrders, seriesHasRevenue, type AdminDayPoint } from "@/lib/orders/trends";
 import type { OrderStatus } from "@/lib/types/database";
+import { useI18n } from "@/components/i18n/locale-provider";
 
 export interface StatusChartPoint {
   status: OrderStatus;
@@ -77,10 +77,6 @@ function EmptyCopy({ children, tall = false }: { children: ReactNode; tall?: boo
   );
 }
 
-function countLabel(value: number): string {
-  return value.toLocaleString("ar-EG");
-}
-
 export function DashboardCharts({
   days,
   statuses,
@@ -88,6 +84,8 @@ export function DashboardCharts({
   days: AdminDayPoint[];
   statuses: StatusChartPoint[];
 }) {
+  const { locale, messages, money } = useI18n();
+  const countLabel = (value: number) => value.toLocaleString(locale === "en" ? "en-GB" : "ar-EG");
   const ordersEmpty = !seriesHasOrders(days);
   const revenueEmpty = !seriesHasRevenue(days);
   const statusEmpty = statuses.every((status) => status.count === 0);
@@ -95,9 +93,9 @@ export function DashboardCharts({
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <ChartCard title="الطلبات يوميًا" icon={ChartColumn} iconClassName="text-category-blue">
+        <ChartCard title={messages.admin.ordersDaily} icon={ChartColumn} iconClassName="text-category-blue">
           {ordersEmpty ? (
-            <EmptyCopy>لا توجد طلبات خلال آخر 14 يومًا.</EmptyCopy>
+            <EmptyCopy>{messages.admin.noOrders14}</EmptyCopy>
           ) : (
             <div dir="ltr" className="h-56 w-full min-w-0">
               <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 480, height: 224 }}>
@@ -117,9 +115,9 @@ export function DashboardCharts({
           )}
         </ChartCard>
 
-        <ChartCard title="الإيرادات يوميًا" icon={Banknote} iconClassName="text-category-teal">
+        <ChartCard title={messages.admin.revenueDaily} icon={Banknote} iconClassName="text-category-teal">
           {revenueEmpty ? (
-            <EmptyCopy>لا توجد إيرادات خلال آخر 14 يومًا.</EmptyCopy>
+            <EmptyCopy>{messages.admin.noRevenue14}</EmptyCopy>
           ) : (
             <div dir="ltr" className="h-56 w-full min-w-0">
               <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 480, height: 224 }}>
@@ -129,12 +127,12 @@ export function DashboardCharts({
                   <YAxis
                     tick={axisTick}
                     width={112}
-                    tickFormatter={(value) => formatMoney(typeof value === "number" ? value : Number(value))}
+                    tickFormatter={(value) => money(typeof value === "number" ? value : Number(value))}
                   />
                   <Tooltip
                     cursor={{ fill: "#eef1f0" }}
                     wrapperStyle={tooltipShell}
-                    content={<ChartTooltip formatValue={formatMoney} />}
+                    content={<ChartTooltip formatValue={money} />}
                   />
                   <Bar dataKey="revenuePiasters" fill="#0f6e6b" radius={[4, 4, 0, 0]} maxBarSize={28} />
                 </BarChart>
@@ -144,9 +142,9 @@ export function DashboardCharts({
         </ChartCard>
       </div>
 
-      <ChartCard title="الطلبات حسب الحالة" icon={ChartBar} iconClassName="text-carbon-ink">
+      <ChartCard title={messages.admin.ordersByStatus} icon={ChartBar} iconClassName="text-carbon-ink">
         {statusEmpty ? (
-          <EmptyCopy tall>لا توجد طلبات لعرضها حسب الحالة.</EmptyCopy>
+          <EmptyCopy tall>{messages.admin.noStatusOrders}</EmptyCopy>
         ) : (
           <div dir="ltr" className="h-64 w-full min-w-0">
             <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 480, height: 256 }}>

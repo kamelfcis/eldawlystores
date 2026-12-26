@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { createClient } from "@supabase/supabase-js";
+import { publicCached } from "@/lib/cache/wrap";
 import { getSupabaseAnonKey, getSupabaseUrl, isSupabaseConfigured } from "@/lib/supabase/config";
 import type { Database, Json } from "@/lib/types/database";
 import {
@@ -59,7 +60,7 @@ async function settingsReader() {
   return anonClient();
 }
 
-export const getStorefrontBranding = cache(async (): Promise<StorefrontBranding> => {
+export const getStorefrontBranding = publicCached(["store-branding"], async (): Promise<StorefrontBranding> => {
   if (isSupabaseConfigured()) {
     try {
       const { data } = await (await settingsReader())
@@ -75,7 +76,7 @@ export const getStorefrontBranding = cache(async (): Promise<StorefrontBranding>
   return defaultStorefrontBranding();
 });
 
-export async function getStoreWhatsapp(): Promise<string | null> {
+const getStoreWhatsappCached = publicCached(["store-whatsapp"], async function getStoreWhatsappCached(): Promise<string | null> {
   if (isSupabaseConfigured()) {
     try {
       const { data } = await (await settingsReader()).from("settings").select("value").eq("key", "whatsapp_number").maybeSingle();
@@ -90,19 +91,42 @@ export async function getStoreWhatsapp(): Promise<string | null> {
   const fallback = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER?.trim() ?? "";
   if (!fallback) return null;
   return normalizeEgyptianMobile(fallback);
+});
+
+export async function getStoreWhatsapp(): Promise<string | null> {
+  return getStoreWhatsappCached();
 }
 
-export async function listPublicGovernorates(): Promise<string[]> {
+export interface PublicShippingRate {
+  governorate: string;
+  ratePiasters: number;
+}
+
+export const listPublicShippingRates = cache(async function listPublicShippingRates(): Promise<PublicShippingRate[]> {
   if (!isSupabaseConfigured()) {
     const { mockShippingRates } = await import("@/lib/mock-data");
-    return mockShippingRates.map((rate) => rate.governorate);
+    return mockShippingRates.map((rate) => ({
+      governorate: rate.governorate,
+      ratePiasters: rate.rate_piasters,
+    }));
   }
 
   try {
-    const { data, error } = await anonClient().from("shipping_rates").select("governorate").order("governorate");
+    const { data, error } = await anonClient()
+      .from("shipping_rates")
+      .select("governorate, rate_piasters")
+      .order("governorate");
     if (error) return [];
-    return (data ?? []).map((row) => row.governorate);
+    return (data ?? []).map((row) => ({
+      governorate: row.governorate,
+      ratePiasters: row.rate_piasters,
+    }));
   } catch {
     return [];
   }
+});
+
+export async function listPublicGovernorates(): Promise<string[]> {
+  const rates = await listPublicShippingRates();
+  return rates.map((rate) => rate.governorate);
 }

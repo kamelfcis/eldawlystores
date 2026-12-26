@@ -9,6 +9,8 @@ import {
   unionSpecLabels,
 } from "@/lib/catalog/product-specs";
 import { ProductSpecs } from "@/components/product/product-specs";
+import { LocaleProvider } from "@/components/i18n/locale-provider";
+import { ar } from "@/lib/i18n/ar";
 
 describe("parseProductDocument", () => {
   it("treats empty values as no specs", () => {
@@ -75,9 +77,17 @@ describe("unionSpecLabels", () => {
 
 describe("storefront specs markup", () => {
   it("renders the expander and hides when empty", () => {
-    expect(renderToStaticMarkup(createElement(ProductSpecs, { specs: [] }))).toBe("");
+    expect(
+      renderToStaticMarkup(
+        createElement(LocaleProvider, { locale: "ar", messages: ar }, createElement(ProductSpecs, { specs: [] }))
+      )
+    ).toBe("");
     const html = renderToStaticMarkup(
-      createElement(ProductSpecs, { specs: [{ label: "الذاكرة", value: "12 جيجا" }] })
+      createElement(
+        LocaleProvider,
+        { locale: "ar", messages: ar },
+        createElement(ProductSpecs, { specs: [{ label: "الذاكرة", value: "12 جيجا" }] })
+      )
     );
     expect(html).toContain("المواصفات");
     expect(html).toContain("الذاكرة");

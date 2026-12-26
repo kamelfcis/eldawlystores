@@ -1,5 +1,8 @@
+"use client";
+
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
+import { useI18n } from "@/components/i18n/locale-provider";
 
 export type BreadcrumbItem = {
   label: string;
@@ -8,10 +11,11 @@ export type BreadcrumbItem = {
 
 /** RTL trail: graphite separators, retail-ink links. No card wrapper. */
 export function Breadcrumb({ items }: { items: BreadcrumbItem[] }) {
+  const { messages } = useI18n();
   if (items.length === 0) return null;
 
   return (
-    <nav aria-label="مسار التنقل" className="mb-4">
+    <nav aria-label={messages.pages.breadcrumb} className="mb-4">
       <ol className="flex flex-wrap items-center gap-1 text-[14px]">
         {items.map((item, index) => {
           const isLast = index === items.length - 1;

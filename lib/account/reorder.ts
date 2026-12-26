@@ -9,6 +9,7 @@ export interface ReorderLine {
 export interface ReorderProduct {
   id: string;
   nameAr: string;
+  nameEn?: string | null;
   slug: string;
   status: ProductStatus;
   imageUrl: string;
@@ -83,6 +84,7 @@ export function planReorder(
         variantId: variant.id,
         productId: product.id,
         productName: product.nameAr,
+        productNameEn: product.nameEn ?? undefined,
         productSlug: product.slug,
         variantSku: variant.sku,
         unitPricePiasters: variant.pricePiasters,

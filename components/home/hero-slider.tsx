@@ -5,6 +5,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/components/i18n/locale-provider";
+import { interpolate } from "@/lib/i18n/messages";
 
 export type HeroSlide = {
   id: string;
@@ -19,12 +21,14 @@ const controlClass =
   "absolute top-1/2 z-10 flex size-11 -translate-y-1/2 items-center justify-center rounded-[4px] bg-obsidian/55 text-paper-white select-none hover:bg-obsidian/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-paper-white";
 
 export function HeroSlider({ slides }: { slides: HeroSlide[] }) {
+  const { messages } = useI18n();
   const count = slides.length;
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [dragX, setDragX] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(false);
+  const [viewportWidth, setViewportWidth] = useState(1);
   const viewportRef = useRef<HTMLDivElement>(null);
   const pointerRef = useRef<{
     id: number;
@@ -65,6 +69,16 @@ export function HeroSlider({ slides }: { slides: HeroSlide[] }) {
   }, [count, paused, reduceMotion, index]);
 
   useEffect(() => {
+    const node = viewportRef.current;
+    if (!node) return;
+    const update = () => setViewportWidth(node.clientWidth || 1);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if (count < 2) return;
       const root = viewportRef.current;
@@ -83,8 +97,7 @@ export function HeroSlider({ slides }: { slides: HeroSlide[] }) {
 
   if (count === 0) return null;
 
-  const width = viewportRef.current?.clientWidth ?? 1;
-  const dragPercent = dragging && width > 0 ? (dragX / width) * 100 : 0;
+  const dragPercent = dragging && viewportWidth > 0 ? (dragX / viewportWidth) * 100 : 0;
   function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     if (count < 2 || event.button !== 0) return;
     pointerRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY, locked: null };
@@ -125,10 +138,10 @@ export function HeroSlider({ slides }: { slides: HeroSlide[] }) {
   return (
     <div
       ref={viewportRef}
-      className="hero-slider relative h-full min-h-0 min-w-0 overflow-hidden rounded-[8px] border border-retail-line bg-obsidian focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-retail-ink"
+      className="hero-slider relative h-full min-h-0 min-w-0 overflow-hidden rounded-none bg-obsidian focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:rounded-[24px]"
       role="region"
       aria-roledescription="carousel"
-      aria-label="الغلاف"
+      aria-label={messages.home.hero}
       tabIndex={0}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
@@ -151,7 +164,7 @@ export function HeroSlider({ slides }: { slides: HeroSlide[] }) {
           const media = (
             <Image
               src={slide.imageUrl}
-              alt={title || "غلاف"}
+              alt={title || messages.home.heroAlt}
               fill
               preload={slideIndex === 0}
               sizes="(max-width: 1024px) 100vw, 58vw"
@@ -171,7 +184,7 @@ export function HeroSlider({ slides }: { slides: HeroSlide[] }) {
                 {href ? (
                   <Button variant="retail" size="sm" className="pointer-events-auto mt-3" asChild>
                     <Link href={href} tabIndex={slideIndex === index ? 0 : -1}>
-                      تسوق الآن
+                      {messages.home.shopNow}
                     </Link>
                   </Button>
                 ) : null}
@@ -189,7 +202,7 @@ export function HeroSlider({ slides }: { slides: HeroSlide[] }) {
               }}
             >
               {href && !title ? (
-                <Link href={href} className="absolute inset-0" tabIndex={slideIndex === index ? 0 : -1} aria-label="تسوق الآن">
+                <Link href={href} className="absolute inset-0" tabIndex={slideIndex === index ? 0 : -1} aria-label={messages.home.shopNow}>
                   {media}
                 </Link>
               ) : (
@@ -203,10 +216,10 @@ export function HeroSlider({ slides }: { slides: HeroSlide[] }) {
 
       {count > 1 ? (
         <>
-          <button type="button" className={`${controlClass} end-2`} aria-label="التالي" onClick={() => step(1)}>
+          <button type="button" className={`${controlClass} end-2`} aria-label={messages.home.nextSlide} onClick={() => step(1)}>
             <ChevronLeft className="size-5 shrink-0" strokeWidth={2} />
           </button>
-          <button type="button" className={`${controlClass} start-2`} aria-label="السابق" onClick={() => step(-1)}>
+          <button type="button" className={`${controlClass} start-2`} aria-label={messages.home.prevSlide} onClick={() => step(-1)}>
             <ChevronRight className="size-5 shrink-0" strokeWidth={2} />
           </button>
           <div className="absolute inset-x-0 bottom-1 z-10 flex justify-center gap-0.5">
@@ -216,7 +229,7 @@ export function HeroSlider({ slides }: { slides: HeroSlide[] }) {
                 <button
                   key={slide.id}
                   type="button"
-                  aria-label={`الشريحة ${slideIndex + 1}`}
+                  aria-label={interpolate(messages.home.slideN, { n: slideIndex + 1 })}
                   aria-current={current ? "true" : undefined}
                   className="flex size-11 items-center justify-center select-none"
                   onClick={() => go(slideIndex)}

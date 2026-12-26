@@ -90,6 +90,7 @@ Set all env vars in Vercel project settings.
 - [ ] Verify Resend domain and set `RESEND_FROM_EMAIL`
 - [ ] Set `ADMIN_NOTIFICATION_EMAIL`
 - [ ] Configure WhatsApp number in admin settings
+- [ ] Optional: set `WHATSAPP_CLOUD_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID` so new orders send automatically. Without those, checkout opens a prefilled WhatsApp chat with the order receipt.
 - [ ] Set per-governorate shipping rates in admin
 - [ ] Run `npm run build` — must pass
 - [ ] Run `npm test` — business logic tests pass

@@ -1,15 +1,17 @@
 import type { ProductWithDetails } from "@/lib/types/database";
 import { piastersToPounds } from "@/lib/money";
+import type { Locale } from "@/lib/i18n/config";
+import { brandName, productDescription, productName } from "@/lib/catalog/locale";
 
-export function productJsonLd(product: ProductWithDetails, baseUrl: string) {
+export function productJsonLd(product: ProductWithDetails, baseUrl: string, locale: Locale = "ar") {
   const variant = product.defaultVariant;
   return {
     "@context": "https://schema.org",
     "@type": "Product",
-    name: product.name_ar,
-    description: product.description_ar,
+    name: productName(product, locale),
+    description: productDescription(product, locale),
     image: product.images[0]?.url,
-    brand: product.brand ? { "@type": "Brand", name: product.brand.name } : undefined,
+    brand: product.brand ? { "@type": "Brand", name: brandName(product.brand, locale) } : undefined,
     sku: variant.sku,
     offers: {
       "@type": "Offer",

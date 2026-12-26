@@ -6,6 +6,8 @@ import { useDeferredBusy } from "@/components/loading/use-deferred-busy";
 import { uploadAdminFile } from "@/lib/loading/upload";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useI18n } from "@/components/i18n/locale-provider";
+import { localizeAdminError } from "@/lib/i18n/admin-errors";
 
 const browseClass =
   "inline-flex h-8 cursor-pointer items-center rounded-[4px] border border-carbon-ink bg-transparent px-3 text-[14px] font-bold tracking-[0.038em] text-carbon-ink hover:bg-fog";
@@ -32,6 +34,7 @@ export function galleryFromImages(images: Array<{ id: string; url: string; sort_
 }
 
 export function ProductGalleryField({ initial, r2Enabled }: { initial: GalleryDraft[]; r2Enabled: boolean }) {
+  const { locale, messages } = useI18n();
   const [rows, setRows] = useState(initial);
   const [message, setMessage] = useState("");
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
@@ -69,7 +72,7 @@ export function ProductGalleryField({ initial, r2Enabled }: { initial: GalleryDr
         setTotal(nextTotal);
       });
       if (!result.ok) {
-        setMessage(result.error);
+        setMessage(localizeAdminError(result.error, locale));
         return;
       }
       update(key, { url: result.publicUrl });
@@ -82,8 +85,8 @@ export function ProductGalleryField({ initial, r2Enabled }: { initial: GalleryDr
 
   return (
     <div className="space-y-3 sm:col-span-2">
-      <p className="text-[14px] text-graphite">الصورة الأساسية تظهر أولاً في المتجر. الترتيب يُحفظ كما هو لباقي الصور ثم تُقدَّم الأساسية.</p>
-      {!r2Enabled ? <p className="text-[14px] text-carbon-ink">رفع الصور غير مُعد</p> : null}
+      <p className="text-[14px] text-graphite">{messages.admin.galleryLead}</p>
+      {!r2Enabled ? <p className="text-[14px] text-carbon-ink">{messages.admin.uploadDisabled}</p> : null}
       {message ? <p className="text-[14px] text-carbon-ink">{message}</p> : null}
       <UploadProgress active={uploadingKey != null} loaded={loaded} total={total} />
       <input type="hidden" name="images_json" value={JSON.stringify(rows)} />
@@ -97,9 +100,9 @@ export function ProductGalleryField({ initial, r2Enabled }: { initial: GalleryDr
               {r2Enabled ? (
                 <label className={uploadingKey === row.key ? `${browseClass} pointer-events-none opacity-50` : browseClass} aria-busy={uploadingKey === row.key}>
                   <span className="grid">
-                    <span className={showUpload && uploadingKey === row.key ? "invisible col-start-1 row-start-1" : "col-start-1 row-start-1"}>اختيار صورة</span>
+                    <span className={showUpload && uploadingKey === row.key ? "invisible col-start-1 row-start-1" : "col-start-1 row-start-1"}>{messages.admin.chooseImage}</span>
                     <span className={showUpload && uploadingKey === row.key ? "col-start-1 row-start-1" : "invisible col-start-1 row-start-1"} role="status">
-                      جارٍ الرفع
+                      {messages.admin.uploading}
                     </span>
                   </span>
                   <input
@@ -115,16 +118,16 @@ export function ProductGalleryField({ initial, r2Enabled }: { initial: GalleryDr
                   />
                 </label>
               ) : null}
-              <p className="text-xs text-graphite">المقاس: 1200×1200 (1:1)</p>
+              <p className="text-xs text-graphite">{messages.admin.galleryHint}</p>
               <div className="grid gap-2 sm:grid-cols-[1fr_120px]">
                 <details className="rounded-[8px] border border-mist bg-fog px-3 py-2">
-                  <summary className="cursor-pointer text-[14px] text-graphite">رابط اختياري</summary>
+                  <summary className="cursor-pointer text-[14px] text-graphite">{messages.admin.optionalUrl}</summary>
                   <div className="pt-2">
                     <Input
                       value={row.url}
                       onChange={(event) => update(row.key, { url: event.target.value })}
-                      placeholder="رابط الصورة"
-                      aria-label="رابط الصورة"
+                      placeholder={messages.admin.imageUrl}
+                      aria-label={messages.admin.imageUrl}
                     />
                   </div>
                 </details>
@@ -134,16 +137,16 @@ export function ProductGalleryField({ initial, r2Enabled }: { initial: GalleryDr
                   step={1}
                   value={row.sort_order}
                   onChange={(event) => update(row.key, { sort_order: Number(event.target.value) })}
-                  aria-label="ترتيب الصورة"
+                  aria-label={messages.admin.imageOrder}
                 />
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 <label className="flex items-center gap-2 text-[14px]">
                   <input type="radio" checked={row.primary} onChange={() => markPrimary(row.key)} />
-                  أساسية
+                  {messages.admin.primary}
                 </label>
                 <button type="button" className="text-[14px] text-carbon-ink" onClick={() => remove(row.key)}>
-                  إزالة
+                  {messages.admin.remove}
                 </button>
               </div>
             </div>
@@ -161,7 +164,7 @@ export function ProductGalleryField({ initial, r2Enabled }: { initial: GalleryDr
           ])
         }
       >
-        إضافة صورة
+        {messages.admin.addImage}
       </Button>
     </div>
   );

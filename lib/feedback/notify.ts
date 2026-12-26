@@ -7,7 +7,7 @@ const DURATIONS = {
   error: 5000,
 } as const;
 
-export type NotifyOptions = { id?: string };
+export type NotifyOptions = { id?: string; duration?: number; className?: string };
 
 /** Stable sonner id from message text for deduplication. */
 export function notifyToastId(message: string): string {
@@ -20,7 +20,11 @@ function toastId(message: string, options?: NotifyOptions): string {
 
 export const notify = {
   success(message: string, options?: NotifyOptions) {
-    toast.success(message, { id: toastId(message, options), duration: DURATIONS.success });
+    toast.success(message, {
+      id: toastId(message, options),
+      duration: options?.duration ?? DURATIONS.success,
+      className: options?.className,
+    });
   },
   error(message: string, options?: NotifyOptions) {
     toast.error(message, { id: toastId(message, options), duration: DURATIONS.error });

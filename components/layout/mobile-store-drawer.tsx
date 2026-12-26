@@ -9,6 +9,9 @@ import type { AccountMenu } from "@/lib/auth";
 import type { Brand, Category } from "@/lib/types/database";
 import { guestAccountLinks, signedInAccountLinks } from "@/components/account/storefront-account-links";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
+import { LanguageSwitcher } from "@/components/i18n/language-switcher";
+import { useI18n } from "@/components/i18n/locale-provider";
+import { brandName, categoryName } from "@/lib/catalog/locale";
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 const DEST_CLASS =
@@ -23,6 +26,7 @@ export function MobileStoreDrawer({
   categories: Category[];
   brandsByCategory: Record<string, Brand[]>;
 }) {
+  const { messages } = useI18n();
   const [open, setOpen] = useState(false);
   const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null);
 
@@ -38,7 +42,7 @@ export function MobileStoreDrawer({
         className="inline-flex size-11 items-center justify-center text-carbon-ink hover:opacity-80 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-carbon-ink"
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={open ? "إغلاق القائمة" : "القائمة"}
+        aria-label={open ? messages.nav.closeMenu : messages.nav.menu}
         onClick={() => {
           if (open) close();
           else setOpen(true);
@@ -85,6 +89,7 @@ function StoreDrawerSheet({
   onBack: () => void;
   onNavigate: () => void;
 }) {
+  const { locale, messages } = useI18n();
   const active = categories.find((category) => category.id === activeCategoryId) ?? null;
   const brands = active ? brandsByCategory[active.id] ?? [] : [];
   const title = account?.name?.trim() || account?.email || "";
@@ -95,7 +100,7 @@ function StoreDrawerSheet({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         hideClose
-        aria-label="القائمة"
+        aria-label={messages.nav.menu}
         aria-describedby={undefined}
         className="store-drawer-sheet inset-y-0 start-0 end-auto top-0 left-auto h-dvh max-h-none w-[min(360px,88vw)] max-w-none translate-x-0 translate-y-0 overflow-hidden rounded-none border-0 border-e border-mist bg-paper-white p-0"
       >
@@ -103,11 +108,12 @@ function StoreDrawerSheet({
           <DialogHeader className="sticky top-0 z-10 flex-row items-center gap-1 border-b border-mist bg-paper-white px-2 py-0">
             <DialogClose className="inline-flex size-11 shrink-0 items-center justify-center text-carbon-ink hover:opacity-80 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-carbon-ink">
               <X className="size-5 shrink-0" strokeWidth={1.5} />
-              <span className="sr-only">إغلاق</span>
+              <span className="sr-only">{messages.common.close}</span>
             </DialogClose>
             <DialogTitle className="min-w-0 flex-1 truncate text-[16px] font-bold tracking-[0.057em] text-carbon-ink">
-              {active ? active.name_ar : "القائمة"}
+              {active ? categoryName(active, locale) : messages.nav.menu}
             </DialogTitle>
+            <LanguageSwitcher compact />
             <ThemeToggle />
           </DialogHeader>
 
@@ -119,10 +125,10 @@ function StoreDrawerSheet({
                   onClick={onBack}
                   className="flex h-11 w-full items-center gap-2 px-2 text-[14px] font-bold tracking-[0.038em] text-carbon-ink"
                 >
-                  رجوع
+                  {messages.common.back}
                 </button>
                 <Link href={`/categories/${active.slug}`} onClick={onNavigate} className={DEST_CLASS}>
-                  كل منتجات القسم
+                  {messages.nav.allCategoryProducts}
                 </Link>
                 {brands.map((brand) => (
                   <Link
@@ -134,7 +140,7 @@ function StoreDrawerSheet({
                     {brand.logo_url ? (
                       <Image src={brand.logo_url} alt="" width={28} height={28} className="size-7 shrink-0 rounded-full object-contain" />
                     ) : null}
-                    {brand.name}
+                    {brandName(brand, locale)}
                   </Link>
                 ))}
               </div>
@@ -154,13 +160,13 @@ function StoreDrawerSheet({
                         <span className="relative size-10 shrink-0 overflow-hidden rounded-full bg-fog">
                           {image ? <Image src={image} alt="" fill sizes="40px" className="object-cover" /> : null}
                         </span>
-                        <span className="min-w-0 flex-1 truncate text-[16px] text-retail-ink">{category.name_ar}</span>
+                        <span className="min-w-0 flex-1 truncate text-[16px] text-retail-ink">{categoryName(category, locale)}</span>
                         <ChevronLeft className="size-4 shrink-0 text-graphite" aria-hidden />
                       </button>
                     );
                   })}
                   <Link href="/categories" onClick={onNavigate} className={`${DEST_CLASS} mt-2`}>
-                    كل الأقسام
+                    {messages.nav.allCategories}
                   </Link>
                 </div>
               </>
@@ -185,7 +191,8 @@ function AccountBlock({
   title: string;
   onNavigate: () => void;
 }) {
-  const links = account ? signedInAccountLinks(account.isAdmin) : guestAccountLinks();
+  const { messages } = useI18n();
+  const links = account ? signedInAccountLinks(account.isAdmin, messages) : guestAccountLinks(messages);
 
   return (
     <div className="px-2 py-3">
@@ -203,7 +210,7 @@ function AccountBlock({
           </div>
         </div>
       ) : null}
-      <nav aria-label="الحساب">
+      <nav aria-label={messages.nav.account}>
         <ul role="list" className="flex flex-col">
           {links.map((link) => (
             <li key={link.href}>
@@ -216,7 +223,7 @@ function AccountBlock({
             <li>
               <form action={logout}>
                 <button type="submit" className={`${DEST_CLASS} text-start`}>
-                  تسجيل الخروج
+                  {messages.nav.logout}
                 </button>
               </form>
             </li>

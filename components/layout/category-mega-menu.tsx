@@ -5,8 +5,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import type { Category } from "@/lib/types/database";
+import { useI18n } from "@/components/i18n/locale-provider";
+import { categoryName } from "@/lib/catalog/locale";
 
 function CategoryGrid({ categories, onNavigate }: { categories: Category[]; onNavigate?: () => void }) {
+  const { locale } = useI18n();
   return (
     <div className="grid min-w-0 grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
       {categories.map((category) => {
@@ -27,7 +30,7 @@ function CategoryGrid({ categories, onNavigate }: { categories: Category[]; onNa
                 className="pointer-events-none absolute inset-0 rounded-full shadow-[inset_0_0_0_1px_rgb(255_255_255/0.9)]"
               />
             </div>
-            <p className="mt-2 line-clamp-2 text-[14px] leading-tight text-retail-ink">{category.name_ar}</p>
+            <p className="mt-2 line-clamp-2 text-[14px] leading-tight text-retail-ink">{categoryName(category, locale)}</p>
           </Link>
         );
       })}
@@ -36,6 +39,7 @@ function CategoryGrid({ categories, onNavigate }: { categories: Category[]; onNa
 }
 
 export function CategoryMegaMenu({ categories }: { categories: Category[] }) {
+  const { messages } = useI18n();
   const panelId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const [desktopOpen, setDesktopOpen] = useState(false);
@@ -69,14 +73,14 @@ export function CategoryMegaMenu({ categories }: { categories: Category[] }) {
         aria-controls={panelId}
         onClick={() => setDesktopOpen((current) => !current)}
       >
-        الأقسام
+        {messages.nav.categories}
         <ChevronDown className={`h-4 w-4 transition-transform ${desktopOpen ? "rotate-180" : ""}`} strokeWidth={1.5} aria-hidden />
       </button>
       {desktopOpen ? (
         <div
           id={panelId}
           role="region"
-          aria-label="قائمة الأقسام"
+          aria-label={messages.nav.categories}
           className="absolute start-0 top-full z-50 mt-3 w-[min(720px,calc(100vw-2rem))] rounded-[8px] border border-mist bg-paper-white p-4 shadow-[0_8px_24px_rgb(26_33_30/0.06)]"
         >
           <CategoryGrid categories={categories} onNavigate={() => setDesktopOpen(false)} />
@@ -86,7 +90,7 @@ export function CategoryMegaMenu({ categories }: { categories: Category[] }) {
               className="text-[14px] font-bold tracking-[0.038em] text-carbon-ink hover:opacity-80"
               onClick={() => setDesktopOpen(false)}
             >
-              عرض كل الأقسام
+              {messages.nav.allCategories}
             </Link>
           </div>
         </div>

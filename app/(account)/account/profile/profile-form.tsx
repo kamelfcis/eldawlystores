@@ -11,14 +11,14 @@ import { useProfile } from "@/hooks/use-profile";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { authErrorMessage } from "@/lib/auth/errors";
-import { validatePasswordChange } from "@/lib/account/password-validation";
+import {
+  PASSWORD_CURRENT_REQUIRED,
+  PASSWORD_MISMATCH,
+  PASSWORD_TOO_SHORT,
+  validatePasswordChange,
+} from "@/lib/account/password-validation";
 import { notify } from "@/lib/feedback/notify";
-
-const SAVE_ERROR = "تعذر حفظ البيانات";
-const EMAIL_CONFIRMATION_NOTICE =
-  "تم إرسال رسالة تأكيد إلى البريد الإلكتروني الجديد. لن يتغير البريد حتى يتم التأكيد.";
-const GOOGLE_PASSWORD_NOTICE =
-  "حسابك مربوط بجوجل. يمكنك تعيين كلمة مرور للدخول بالبريد لاحقاً.";
+import { useI18n } from "@/components/i18n/locale-provider";
 
 const fieldClass = "space-y-1.5";
 const labelClass = "text-[14px] font-bold text-retail-ink";
@@ -35,12 +35,15 @@ function hasEmailPasswordIdentity(user: User | null): boolean {
 
 export function ProfileForm({ userId, email: sessionEmail }: { userId: string | null; email: string }) {
   const router = useRouter();
+  const { locale, messages } = useI18n();
   const { data } = useProfile(userId);
   const queryClient = useQueryClient();
-  const [fullName, setFullName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState(sessionEmail);
-  const [baselineEmail, setBaselineEmail] = useState(sessionEmail);
+  const [profileDraft, setProfileDraft] = useState<{ fullName: string; phone: string } | null>(null);
+  const [emailDraft, setEmailDraft] = useState<string | null>(null);
+  const fullName = profileDraft?.fullName ?? data?.full_name ?? "";
+  const phone = profileDraft?.phone ?? data?.phone ?? "";
+  const email = emailDraft ?? sessionEmail;
+  const baselineEmail = sessionEmail;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -59,17 +62,6 @@ export function ProfileForm({ userId, email: sessionEmail }: { userId: string | 
   }, [userId, router]);
 
   useEffect(() => {
-    if (!data) return;
-    setFullName(data.full_name ?? "");
-    setPhone(data.phone ?? "");
-  }, [data]);
-
-  useEffect(() => {
-    setEmail(sessionEmail);
-    setBaselineEmail(sessionEmail);
-  }, [sessionEmail]);
-
-  useEffect(() => {
     if (!userId || !isSupabaseConfigured()) return;
     const supabase = createClient();
     void supabase.auth.getUser().then(({ data: userData }) => {
@@ -82,13 +74,13 @@ export function ProfileForm({ userId, email: sessionEmail }: { userId: string | 
     setError("");
 
     if (!userId || !isSupabaseConfigured()) {
-      setError(SAVE_ERROR);
+      setError(messages.account.saveFailed);
       return;
     }
 
     const nextEmail = email.trim();
     if (!nextEmail) {
-      setError(SAVE_ERROR);
+      setError(messages.account.saveFailed);
       return;
     }
 
@@ -107,7 +99,7 @@ export function ProfileForm({ userId, email: sessionEmail }: { userId: string | 
         .maybeSingle();
 
       if (profileError || !updated) {
-        setError(SAVE_ERROR);
+        setError(messages.account.saveFailed);
         return;
       }
 
@@ -115,21 +107,22 @@ export function ProfileForm({ userId, email: sessionEmail }: { userId: string | 
       if (emailChanged) {
         const { data: authData, error: emailError } = await supabase.auth.updateUser({ email: nextEmail });
         if (emailError) {
-          setError(authErrorMessage(emailError));
+          setError(authErrorMessage(emailError, locale));
           return;
         }
         if (emailChangeNeedsConfirmation(nextEmail, authData.user)) {
-          setEmail(authData.user?.email ?? baselineEmail);
-          notify.warning(EMAIL_CONFIRMATION_NOTICE);
+          setEmailDraft(authData.user?.email ?? baselineEmail);
+          notify.warning(messages.account.emailConfirmNotice);
         } else {
-          setBaselineEmail(nextEmail);
+          setEmailDraft(null);
         }
       }
 
+      setProfileDraft(null);
       await queryClient.invalidateQueries({ queryKey: ["profile", userId] });
-      notify.success("تم الحفظ");
+      notify.success(messages.account.saved);
     } catch {
-      setError(SAVE_ERROR);
+      setError(messages.account.saveFailed);
     } finally {
       setSaving(false);
     }
@@ -140,7 +133,7 @@ export function ProfileForm({ userId, email: sessionEmail }: { userId: string | 
     setPasswordError("");
 
     if (!userId || !isSupabaseConfigured()) {
-      setPasswordError(SAVE_ERROR);
+      setPasswordError(messages.account.saveFailed);
       return;
     }
 
@@ -151,7 +144,15 @@ export function ProfileForm({ userId, email: sessionEmail }: { userId: string | 
       requiresCurrent: requiresCurrentPassword,
     });
     if (validationError) {
-      setPasswordError(validationError);
+      setPasswordError(
+        validationError === PASSWORD_TOO_SHORT
+          ? messages.auth.weakPassword
+          : validationError === PASSWORD_MISMATCH
+            ? messages.account.passwordMismatch
+            : validationError === PASSWORD_CURRENT_REQUIRED
+              ? messages.account.passwordCurrentRequired
+              : messages.account.passwordSame
+      );
       return;
     }
 
@@ -166,25 +167,25 @@ export function ProfileForm({ userId, email: sessionEmail }: { userId: string | 
           password: currentPassword,
         });
         if (signInError) {
-          setPasswordError(authErrorMessage(signInError));
+          setPasswordError(authErrorMessage(signInError, locale));
           return;
         }
       }
 
       const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
       if (updateError) {
-        setPasswordError(authErrorMessage(updateError));
+        setPasswordError(authErrorMessage(updateError, locale));
         return;
       }
 
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      notify.success("تم تغيير كلمة المرور");
+      notify.success(messages.account.passwordChanged);
       const { data: userData } = await supabase.auth.getUser();
       setAuthUser(userData.user ?? null);
     } catch {
-      setPasswordError(SAVE_ERROR);
+      setPasswordError(messages.account.saveFailed);
     } finally {
       setPasswordSaving(false);
     }
@@ -194,34 +195,44 @@ export function ProfileForm({ userId, email: sessionEmail }: { userId: string | 
 
   return (
     <div className="max-w-md space-y-6">
-      <h1 className="text-2xl font-bold text-retail-ink">الملف الشخصي</h1>
+      <h1 className="text-2xl font-bold text-retail-ink">{messages.nav.profile}</h1>
 
       <Card className="border-retail-line">
         <CardHeader>
-          <CardTitle className="text-base text-retail-ink">البيانات الشخصية</CardTitle>
+          <CardTitle className="text-base text-retail-ink">{messages.account.personalData}</CardTitle>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSave} className="space-y-4">
             <div className={fieldClass}>
               <label htmlFor="profile-full-name" className={labelClass}>
-                الاسم الكامل
+                {messages.account.fullName}
               </label>
               <Input
                 id="profile-full-name"
                 value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
+                onChange={(e) =>
+                  setProfileDraft((current) => ({
+                    fullName: e.target.value,
+                    phone: current?.phone ?? data?.phone ?? "",
+                  }))
+                }
                 autoComplete="name"
                 className="h-10"
               />
             </div>
             <div className={fieldClass}>
               <label htmlFor="profile-phone" className={labelClass}>
-                رقم الهاتف
+                {messages.account.phone}
               </label>
               <Input
                 id="profile-phone"
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                onChange={(e) =>
+                  setProfileDraft((current) => ({
+                    fullName: current?.fullName ?? data?.full_name ?? "",
+                    phone: e.target.value,
+                  }))
+                }
                 inputMode="tel"
                 dir="ltr"
                 autoComplete="tel"
@@ -230,13 +241,13 @@ export function ProfileForm({ userId, email: sessionEmail }: { userId: string | 
             </div>
             <div className={fieldClass}>
               <label htmlFor="profile-email" className={labelClass}>
-                البريد الإلكتروني
+                {messages.account.email}
               </label>
               <Input
                 id="profile-email"
                 type="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => setEmailDraft(e.target.value)}
                 dir="ltr"
                 autoComplete="email"
                 className="h-10"
@@ -244,7 +255,7 @@ export function ProfileForm({ userId, email: sessionEmail }: { userId: string | 
             </div>
             {error ? <p className="text-sm text-ember-red">{error}</p> : null}
             <Button type="submit" disabled={saving} className="h-10 min-h-10">
-              {saving ? "جاري الحفظ..." : "حفظ"}
+              {saving ? messages.account.saving : messages.common.save}
             </Button>
           </form>
         </CardContent>
@@ -252,17 +263,17 @@ export function ProfileForm({ userId, email: sessionEmail }: { userId: string | 
 
       <Card className="border-retail-line">
         <CardHeader>
-          <CardTitle className="text-base text-retail-ink">تغيير كلمة المرور</CardTitle>
+          <CardTitle className="text-base text-retail-ink">{messages.account.changePassword}</CardTitle>
         </CardHeader>
         <CardContent>
           {!requiresCurrentPassword ? (
-            <p className="mb-4 text-[14px] text-graphite">{GOOGLE_PASSWORD_NOTICE}</p>
+            <p className="mb-4 text-[14px] text-graphite">{messages.account.googlePasswordNotice}</p>
           ) : null}
           <form onSubmit={handlePasswordChange} className="space-y-4">
             {requiresCurrentPassword ? (
               <div className={fieldClass}>
                 <label htmlFor="profile-current-password" className={labelClass}>
-                  كلمة المرور الحالية
+                  {messages.account.currentPassword}
                 </label>
                 <Input
                   id="profile-current-password"
@@ -276,7 +287,7 @@ export function ProfileForm({ userId, email: sessionEmail }: { userId: string | 
             ) : null}
             <div className={fieldClass}>
               <label htmlFor="profile-new-password" className={labelClass}>
-                كلمة المرور الجديدة
+                {messages.account.newPassword}
               </label>
               <Input
                 id="profile-new-password"
@@ -290,7 +301,7 @@ export function ProfileForm({ userId, email: sessionEmail }: { userId: string | 
             </div>
             <div className={fieldClass}>
               <label htmlFor="profile-confirm-password" className={labelClass}>
-                تأكيد كلمة المرور الجديدة
+                {messages.account.confirmPassword}
               </label>
               <Input
                 id="profile-confirm-password"
@@ -304,7 +315,7 @@ export function ProfileForm({ userId, email: sessionEmail }: { userId: string | 
             </div>
             {passwordError ? <p className="text-sm text-ember-red">{passwordError}</p> : null}
             <Button type="submit" disabled={passwordSaving} className="h-10 min-h-10">
-              {passwordSaving ? "جاري التحديث..." : "تحديث كلمة المرور"}
+              {passwordSaving ? messages.account.updating : messages.account.updatePassword}
             </Button>
           </form>
         </CardContent>

@@ -35,6 +35,8 @@ export function addToCart(item: Omit<CartItem, "quantity">, quantity = 1): Cart 
   const existing = cart.items.find((i) => i.variantId === item.variantId);
   if (existing) {
     existing.quantity = Math.min(existing.quantity + quantity, item.stock);
+    existing.productName = item.productName;
+    existing.productNameEn = item.productNameEn;
   } else {
     cart.items.push({ ...item, quantity: Math.min(quantity, item.stock) });
   }

@@ -7,6 +7,7 @@ import { checkoutSchema } from "@/lib/checkout/schema";
 import { isCheckoutSuccess } from "@/lib/checkout/success";
 import { formatMoney } from "@/lib/money";
 import { getGovernorates, getShippingRate } from "@/lib/promotions";
+import { formatOrderReceipt } from "@/lib/orders/receipt";
 
 const checkoutDraft = {
   customerName: "عميل تجريبي",
@@ -40,13 +41,19 @@ describe("validateCheckoutItems", () => {
 });
 
 describe("checkout governorates", () => {
-  it("accepts all 27 governorates and rejects empty or unknown names", () => {
+  it("accepts all 27 governorates and any admin-added name, and rejects empty", () => {
     expect(getGovernorates()).toHaveLength(27);
     for (const governorate of getGovernorates()) {
       expect(checkoutSchema.safeParse({ ...checkoutDraft, governorate }).success).toBe(true);
     }
     expect(checkoutSchema.safeParse({ ...checkoutDraft, governorate: "" }).success).toBe(false);
-    expect(checkoutSchema.safeParse({ ...checkoutDraft, governorate: "المنصورة" }).success).toBe(false);
+    expect(checkoutSchema.safeParse({ ...checkoutDraft, governorate: "المنصورة" }).success).toBe(true);
+  });
+
+  it("accepts a guest order without email and rejects a bad phone", () => {
+    expect(checkoutSchema.safeParse({ ...checkoutDraft, governorate: "القاهرة", customerEmail: "" }).success).toBe(true);
+    expect(checkoutSchema.safeParse({ ...checkoutDraft, governorate: "القاهرة", customerEmail: "not-an-email" }).success).toBe(false);
+    expect(checkoutSchema.safeParse({ ...checkoutDraft, governorate: "القاهرة", customerPhone: "123" }).success).toBe(false);
   });
 
   it("shows Cairo shipping as formatMoney(5000) and does not invent a rate", () => {
@@ -91,6 +98,29 @@ describe("checkout governorates", () => {
     expect(isCheckoutSuccess({})).toBe(false);
     expect(isCheckoutSuccess({ accessToken: "" })).toBe(false);
     expect(isCheckoutSuccess({ accessToken: "order-token" })).toBe(true);
+  });
+
+  it("builds a WhatsApp receipt with customer, address, shipping, and totals", () => {
+    const receipt = formatOrderReceipt({
+      orderNumber: "DOLY-1",
+      customerName: "عميل تجريبي",
+      customerEmail: "buyer@example.com",
+      customerPhone: "01000000000",
+      shippingAddress: { governorate: "القاهرة", city: "مدينة نصر", street: "شارع الطيران" },
+      paymentMethod: "cod",
+      status: "pending",
+      subtotalFormatted: formatMoney(100000),
+      shippingFormatted: formatMoney(5000),
+      discountFormatted: formatMoney(0),
+      totalFormatted: formatMoney(105000),
+      lines: [{ productName: "آيفون 15", sku: "IP15-128", quantity: 1, lineTotalFormatted: formatMoney(100000) }],
+    });
+    expect(receipt).toContain("عميل تجريبي");
+    expect(receipt).toContain("01000000000");
+    expect(receipt).toContain("القاهرة");
+    expect(receipt).toContain("آيفون 15");
+    expect(receipt).toContain(formatMoney(5000));
+    expect(receipt).toContain(formatMoney(105000));
   });
 
   it("persists logged-in checkout user_id via p_user_id on create_checkout_order", () => {

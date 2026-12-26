@@ -29,6 +29,7 @@ import { ConfirmButton, Field, initialFormState, selectClass } from "./form-bits
 import { ProductGalleryField, galleryFromImages } from "./product-gallery";
 import { ProductSpecsField } from "./product-specs-field";
 import type { ProductSpec } from "@/lib/catalog/product-specs";
+import { useI18n } from "@/components/i18n/locale-provider";
 
 export interface AdminOption {
   id: string;
@@ -38,8 +39,10 @@ export interface AdminOption {
 export interface ProductFormValues {
   id: string;
   name_ar: string;
+  name_en: string | null;
   slug: string;
   description_ar: string | null;
+  description_en: string | null;
   category_id: string;
   brand_id: string | null;
   status: ProductStatus;
@@ -66,7 +69,8 @@ export function ProductForm({
   view: "cards" | "table";
 }) {
   const [state, action] = useActionState(saveProduct, initialFormState);
-  useFormToast(state, "تم حفظ المنتج");
+  const { messages } = useI18n();
+  useFormToast(state, messages.admin.saveProduct);
   const queryClient = useQueryClient();
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -83,18 +87,24 @@ export function ProductForm({
       {product ? <input type="hidden" name="productId" value={product.id} /> : null}
       {product?.variantId ? <input type="hidden" name="variantId" value={product.variantId} /> : null}
       <input type="hidden" name="view" value={view} />
-      <Field label="الاسم">
+      <Field label={messages.admin.nameAr}>
         <Input name="name_ar" defaultValue={product?.name_ar} required />
       </Field>
-      <Field label="الرابط">
+      <Field label={messages.admin.nameEn}>
+        <Input name="name_en" defaultValue={product?.name_en ?? ""} required />
+      </Field>
+      <Field label={messages.admin.slug}>
         <Input name="slug" defaultValue={product?.slug} placeholder="iphone-16" required />
       </Field>
-      <Field label="الوصف">
+      <Field label={messages.admin.descriptionAr}>
         <Input name="description_ar" defaultValue={product?.description_ar ?? ""} />
       </Field>
-      <Field label="الفئة">
+      <Field label={messages.admin.descriptionEn}>
+        <Input name="description_en" defaultValue={product?.description_en ?? ""} />
+      </Field>
+      <Field label={messages.admin.category}>
         <select name="category_id" defaultValue={product?.category_id ?? ""} className={selectClass} required>
-          <option value="">اختر فئة</option>
+          <option value="">{messages.admin.chooseCategory}</option>
           {categories.map((category) => (
             <option key={category.id} value={category.id}>
               {category.label}
@@ -102,9 +112,9 @@ export function ProductForm({
           ))}
         </select>
       </Field>
-      <Field label="العلامة">
+      <Field label={messages.admin.brand}>
         <select name="brand_id" defaultValue={product?.brand_id ?? ""} className={selectClass}>
-          <option value="">بدون علامة</option>
+          <option value="">{messages.admin.noBrand}</option>
           {brands.map((brand) => (
             <option key={brand.id} value={brand.id}>
               {brand.label}
@@ -112,31 +122,31 @@ export function ProductForm({
           ))}
         </select>
       </Field>
-      <Field label="الحالة">
+      <Field label={messages.admin.status}>
         <select name="status" defaultValue={product?.status ?? "active"} className={selectClass}>
-          <option value="active">نشط</option>
-          <option value="draft">مسودة</option>
-          <option value="archived">مؤرشف</option>
+          <option value="active">{messages.admin.active}</option>
+          <option value="draft">{messages.admin.draft}</option>
+          <option value="archived">{messages.admin.archived}</option>
         </select>
       </Field>
       <Field label="SKU">
         <Input name="sku" defaultValue={product?.sku} className="font-mono" required />
       </Field>
-      <Field label="السعر (قرش)">
+      <Field label={messages.admin.pricePiasters}>
         <Input name="price_piasters" type="number" min={0} step={1} defaultValue={product?.price_piasters ?? 0} required />
       </Field>
-      <Field label="سعر المقارنة (قرش)">
+      <Field label={messages.admin.compareAtPiasters}>
         <Input name="compare_at_piasters" type="number" min={0} step={1} defaultValue={product?.compare_at_piasters ?? ""} />
       </Field>
-      <Field label="المخزون">
+      <Field label={messages.admin.stock}>
         <Input name="stock" type="number" min={0} step={1} defaultValue={product?.stock ?? 0} required />
       </Field>
-      <p className="text-[14px] text-graphite sm:col-span-2">السعر يُحفظ بالقرش. 100 قرش = 1 جنيه.</p>
+      <p className="text-[14px] text-graphite sm:col-span-2">{messages.admin.priceHint}</p>
       <ProductSpecsField initial={product?.specs ?? []} />
       <ProductGalleryField initial={galleryFromImages(product?.images ?? [])} r2Enabled={r2Enabled} />
       <div className="flex items-center gap-3 sm:col-span-2">
-        <LoadingButton type="submit" pendingLabel={product ? "جارٍ الحفظ" : "جارٍ الإضافة"}>
-          {product ? "حفظ التعديل" : "إضافة منتج"}
+        <LoadingButton type="submit" pendingLabel={product ? messages.common.saving : messages.admin.adding}>
+          {product ? messages.admin.saveEdit : messages.admin.addProduct}
         </LoadingButton>
       </div>
     </form>
@@ -145,12 +155,13 @@ export function ProductForm({
 
 export function ArchiveProductForm({ productId }: { productId: string }) {
   const [state, action] = useActionState(archiveProduct, initialFormState);
-  useFormToast(state, "تم أرشفة المنتج");
+  const { messages } = useI18n();
+  useFormToast(state, messages.admin.productArchived);
   return (
     <form action={action} className="space-y-1">
       <input type="hidden" name="productId" value={productId} />
-      <ConfirmButton message="أرشفة هذا المنتج؟" variant="quiet">
-        أرشفة
+      <ConfirmButton message={messages.admin.archiveProductConfirm} variant="quiet">
+        {messages.admin.archiveProduct}
       </ConfirmButton>
     </form>
   );
@@ -158,11 +169,12 @@ export function ArchiveProductForm({ productId }: { productId: string }) {
 
 export function DeleteProductForm({ productId }: { productId: string }) {
   const [state, action] = useActionState(deleteProduct, initialFormState);
-  useFormToast(state, "تم حذف المنتج");
+  const { messages } = useI18n();
+  useFormToast(state, messages.admin.productDeleted);
   return (
     <form action={action} className="space-y-1">
       <input type="hidden" name="productId" value={productId} />
-      <ConfirmButton message="حذف هذا المنتج؟ إذا كان مرتبطاً بطلبات ستتم أرشفته.">حذف</ConfirmButton>
+      <ConfirmButton message={messages.admin.deleteProductConfirm}>{messages.admin.delete}</ConfirmButton>
     </form>
   );
 }
@@ -170,45 +182,54 @@ export function DeleteProductForm({ productId }: { productId: string }) {
 export interface CategoryValues {
   id: string;
   name_ar: string;
+  name_en: string | null;
   slug: string;
   description_ar: string | null;
+  description_en: string | null;
   image_url?: string | null;
   sort_order: number;
 }
 
 export function CategoryForm({ category, r2Enabled }: { category?: CategoryValues; r2Enabled: boolean }) {
   const [state, action] = useActionState(saveCategory, initialFormState);
-  useFormToast(state, "تم حفظ الفئة");
+  const { messages } = useI18n();
+  useFormToast(state, messages.admin.categorySaved);
   return (
     <form action={action} className="grid gap-3 sm:grid-cols-2">
       {category ? <input type="hidden" name="id" value={category.id} /> : null}
-      <Field label="الاسم">
+      <Field label={messages.admin.nameAr}>
         <Input name="name_ar" defaultValue={category?.name_ar} required />
       </Field>
-      <Field label="الرابط">
+      <Field label={messages.admin.nameEn}>
+        <Input name="name_en" defaultValue={category?.name_en ?? ""} required />
+      </Field>
+      <Field label={messages.admin.slug}>
         <Input name="slug" defaultValue={category?.slug} placeholder="smartphones" required />
       </Field>
-      <Field label="الوصف">
+      <Field label={messages.admin.descriptionAr}>
         <Input name="description_ar" defaultValue={category?.description_ar ?? ""} />
       </Field>
-      <Field label="الترتيب">
+      <Field label={messages.admin.descriptionEn}>
+        <Input name="description_en" defaultValue={category?.description_en ?? ""} />
+      </Field>
+      <Field label={messages.admin.sortOrder}>
         <Input name="sort_order" type="number" min={0} step={1} defaultValue={category?.sort_order ?? 0} />
       </Field>
       <div className="sm:col-span-2">
-        <Field label="صورة الفئة">
+        <Field label={messages.admin.categoryImage}>
           <ImageUrlField
             name="image_url"
             defaultValue={category?.image_url ?? ""}
             r2Enabled={r2Enabled}
             placeholder="https://"
             folder="categories"
-            hint="المقاس: 512×512 (1:1)"
+            hint={messages.admin.categoryImageHint}
           />
         </Field>
       </div>
       <div className="flex items-center gap-3 sm:col-span-2">
-        <LoadingButton type="submit" pendingLabel={category ? "جارٍ الحفظ" : "جارٍ الإضافة"}>
-          {category ? "حفظ الفئة" : "إضافة فئة"}
+        <LoadingButton type="submit" pendingLabel={category ? messages.common.saving : messages.admin.adding}>
+          {category ? messages.admin.saveCategory : messages.admin.addCategory}
         </LoadingButton>
       </div>
     </form>
@@ -217,11 +238,12 @@ export function CategoryForm({ category, r2Enabled }: { category?: CategoryValue
 
 export function DeleteCategoryForm({ id }: { id: string }) {
   const [state, action] = useActionState(deleteCategory, initialFormState);
-  useFormToast(state, "تم حذف الفئة");
+  const { messages } = useI18n();
+  useFormToast(state, messages.admin.categoryDeleted);
   return (
     <form action={action} className="space-y-1">
       <input type="hidden" name="id" value={id} />
-      <ConfirmButton message="حذف هذه الفئة؟">حذف</ConfirmButton>
+      <ConfirmButton message={messages.admin.deleteCategoryConfirm}>{messages.admin.delete}</ConfirmButton>
     </form>
   );
 }
@@ -229,37 +251,42 @@ export function DeleteCategoryForm({ id }: { id: string }) {
 export interface BrandValues {
   id: string;
   name: string;
+  name_ar: string | null;
   slug: string;
   logo_url: string | null;
 }
 
 export function BrandForm({ brand, r2Enabled }: { brand?: BrandValues; r2Enabled: boolean }) {
   const [state, action] = useActionState(saveBrand, initialFormState);
-  useFormToast(state, "تم حفظ العلامة");
+  const { messages } = useI18n();
+  useFormToast(state, messages.admin.brandSaved);
   return (
     <form action={action} className="grid gap-3 sm:grid-cols-2">
       {brand ? <input type="hidden" name="id" value={brand.id} /> : null}
-      <Field label="الاسم">
+      <Field label={messages.admin.nameEn}>
         <Input name="name" defaultValue={brand?.name} required />
       </Field>
-      <Field label="الرابط">
+      <Field label={messages.admin.nameAr}>
+        <Input name="name_ar" defaultValue={brand?.name_ar ?? ""} required />
+      </Field>
+      <Field label={messages.admin.slug}>
         <Input name="slug" defaultValue={brand?.slug} placeholder="apple" required />
       </Field>
       <div className="sm:col-span-2">
-        <Field label="رابط الشعار">
+        <Field label={messages.admin.logoUrl}>
           <ImageUrlField
             name="logo_url"
             defaultValue={brand?.logo_url ?? ""}
             r2Enabled={r2Enabled}
             placeholder="https://"
             folder="brands"
-            hint="المقاس: 400×400 بصيغة PNG"
+            hint={messages.admin.logoHint}
           />
         </Field>
       </div>
       <div className="flex items-center gap-3 sm:col-span-2">
-        <LoadingButton type="submit" pendingLabel={brand ? "جارٍ الحفظ" : "جارٍ الإضافة"}>
-          {brand ? "حفظ العلامة" : "إضافة علامة"}
+        <LoadingButton type="submit" pendingLabel={brand ? messages.common.saving : messages.admin.adding}>
+          {brand ? messages.admin.saveBrand : messages.admin.addBrand}
         </LoadingButton>
       </div>
     </form>
@@ -268,11 +295,12 @@ export function BrandForm({ brand, r2Enabled }: { brand?: BrandValues; r2Enabled
 
 export function DeleteBrandForm({ id }: { id: string }) {
   const [state, action] = useActionState(deleteBrand, initialFormState);
-  useFormToast(state, "تم حذف العلامة");
+  const { messages } = useI18n();
+  useFormToast(state, messages.admin.brandDeleted);
   return (
     <form action={action} className="space-y-1">
       <input type="hidden" name="id" value={id} />
-      <ConfirmButton message="حذف هذه العلامة؟">حذف</ConfirmButton>
+      <ConfirmButton message={messages.admin.deleteBrandConfirm}>{messages.admin.delete}</ConfirmButton>
     </form>
   );
 }
@@ -303,7 +331,8 @@ function poundsInputValue(piasters: number | undefined): string {
 
 export function PromotionForm({ promotion }: { promotion?: PromotionValues }) {
   const [state, action] = useActionState(savePromotion, initialFormState);
-  useFormToast(state, "تم حفظ العرض");
+  const { messages } = useI18n();
+  useFormToast(state, messages.admin.promotionSaved);
   const [discountType, setDiscountType] = useState<"percentage" | "fixed">(promotion?.discount_type ?? "percentage");
   const [percentValue, setPercentValue] = useState(
     promotion?.discount_type === "percentage" ? String(promotion.discount_value) : ""
@@ -318,27 +347,27 @@ export function PromotionForm({ promotion }: { promotion?: PromotionValues }) {
   return (
     <div>
       <h2 className="mb-1 text-[14px] font-bold tracking-[0.038em] text-carbon-ink">
-        {promotion ? "تعديل العرض" : "عرض جديد"}
+        {promotion ? messages.admin.editPromotion : messages.admin.newPromotion}
       </h2>
-      <p className="mb-3 text-[14px] text-graphite">حدد الكود والنوع والحدود. اكتب المبالغ بالجنيه.</p>
+      <p className="mb-3 text-[14px] text-graphite">{messages.admin.promotionLead}</p>
       <form action={action} className="grid gap-3 sm:grid-cols-2">
         {promotion ? <input type="hidden" name="id" value={promotion.id} /> : null}
-        <Field label="الكود">
+        <Field label={messages.admin.code}>
           <Input name="code" dir="ltr" lang="en" className="font-mono" defaultValue={promotion?.code} required />
         </Field>
-        <Field label="النوع">
+        <Field label={messages.admin.type}>
           <select
             name="discount_type"
             value={discountType}
             onChange={(event) => setDiscountType(event.target.value === "fixed" ? "fixed" : "percentage")}
             className={selectClass}
           >
-            <option value="percentage">نسبة</option>
-            <option value="fixed">خصم ثابت (ج.م)</option>
+            <option value="percentage">{messages.admin.percentage}</option>
+            <option value="fixed">{messages.admin.fixedDiscount}</option>
           </select>
         </Field>
         {discountType === "percentage" ? (
-          <Field label="القيمة (%)">
+          <Field label={messages.admin.percentValue}>
             <Input
               name="discount_value"
               dir="ltr"
@@ -350,7 +379,7 @@ export function PromotionForm({ promotion }: { promotion?: PromotionValues }) {
             />
           </Field>
         ) : (
-          <Field label="قيمة الخصم (ج.م)">
+          <Field label={messages.admin.discountValue}>
             <div className="flex items-center gap-2">
               <Input
                 name="discount_value"
@@ -361,11 +390,11 @@ export function PromotionForm({ promotion }: { promotion?: PromotionValues }) {
                 onChange={(event) => setFixedValue(event.target.value)}
                 required
               />
-              <span className="shrink-0 text-[14px] text-graphite">ج.م</span>
+              <span className="shrink-0 text-[14px] text-graphite">{messages.admin.egp}</span>
             </div>
           </Field>
         )}
-        <Field label="الحد الأدنى للطلب (ج.م)">
+        <Field label={messages.admin.minOrder}>
           <div className="flex items-center gap-2">
             <Input
               name="min_order_pounds"
@@ -374,13 +403,13 @@ export function PromotionForm({ promotion }: { promotion?: PromotionValues }) {
               inputMode="decimal"
               defaultValue={poundsInputValue(promotion?.min_order_piasters)}
             />
-            <span className="shrink-0 text-[14px] text-graphite">ج.م</span>
+            <span className="shrink-0 text-[14px] text-graphite">{messages.admin.egp}</span>
           </div>
         </Field>
-        <Field label="الحد الأقصى للاستخدام">
-          <Input name="max_uses" dir="ltr" lang="en" inputMode="numeric" defaultValue={promotion?.max_uses ?? ""} placeholder="بدون حد" />
+        <Field label={messages.admin.maxUses}>
+          <Input name="max_uses" dir="ltr" lang="en" inputMode="numeric" defaultValue={promotion?.max_uses ?? ""} placeholder={messages.admin.noLimit} />
         </Field>
-        <Field label="ينتهي في">
+        <Field label={messages.admin.expiresAt}>
           <Input
             name="expires_at"
             type="datetime-local"
@@ -389,7 +418,7 @@ export function PromotionForm({ promotion }: { promotion?: PromotionValues }) {
             value={expiresAt}
             onChange={(event) => setExpiresAt(event.target.value)}
           />
-          {expiryPast ? <span className="block text-[12px] text-graphite">هذا التاريخ في الماضي. العرض سيظهر كمنتهٍ.</span> : null}
+          {expiryPast ? <span className="block text-[12px] text-graphite">{messages.admin.expiryPast}</span> : null}
         </Field>
         <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
           <span
@@ -399,27 +428,27 @@ export function PromotionForm({ promotion }: { promotion?: PromotionValues }) {
                 : "border-ash-border bg-paper-white text-graphite"
             }`}
           >
-            {active ? "مفعّل" : "معطّل"}
+            {active ? messages.admin.enabled : messages.admin.disabled}
           </span>
           <button
             type="button"
             role="switch"
             aria-checked={active}
-            aria-label="تفعيل العرض"
-            title={active ? "إيقاف العرض" : "تفعيل العرض"}
+            aria-label={messages.admin.enablePromotion}
+            title={active ? messages.admin.disablePromotion : messages.admin.enablePromotion}
             className={`inline-flex h-10 min-h-10 w-12 shrink-0 items-center rounded-full border px-1 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-carbon-ink ${
               active ? "justify-end border-carbon-ink bg-carbon-ink" : "justify-start border-ash-border bg-fog"
             }`}
             onClick={() => setActive((current) => !current)}
           >
-            <span className="sr-only">{active ? "إيقاف العرض" : "تفعيل العرض"}</span>
+            <span className="sr-only">{active ? messages.admin.disablePromotion : messages.admin.enablePromotion}</span>
             <span className="block size-7 rounded-full bg-paper-white" />
           </button>
           <input type="hidden" name="is_active" value={active ? "true" : "false"} />
         </div>
         <div className="flex items-center gap-3 sm:col-span-2">
-          <LoadingButton type="submit" className="h-10" pendingLabel={promotion ? "جارٍ الحفظ" : "جارٍ الإضافة"}>
-            {promotion ? "حفظ العرض" : "إضافة عرض"}
+          <LoadingButton type="submit" className="h-10" pendingLabel={promotion ? messages.common.saving : messages.admin.adding}>
+            {promotion ? messages.admin.savePromotion : messages.admin.addPromotion}
           </LoadingButton>
         </div>
       </form>
@@ -429,25 +458,28 @@ export function PromotionForm({ promotion }: { promotion?: PromotionValues }) {
 
 export function DeletePromotionForm({ id }: { id: string }) {
   const [state, action] = useActionState(deletePromotion, initialFormState);
-  useFormToast(state, "تم حذف العرض");
+  const { messages } = useI18n();
+  useFormToast(state, messages.admin.promotionDeleted);
   return (
     <form action={action} className="space-y-1">
       <input type="hidden" name="id" value={id} />
-      <ConfirmButton message="حذف هذا العرض؟ إذا كان مستخدماً سيتم تعطيله.">حذف</ConfirmButton>
+      <ConfirmButton message={messages.admin.deletePromotionConfirm}>{messages.admin.delete}</ConfirmButton>
     </form>
   );
 }
 
-function savedBannerMessage(type: BannerType) {
-  if (type === "hero") return "تم حفظ الشريحة";
-  if (type === "announcement") return "تم حفظ الرسالة";
-  return "تم حفظ العرض";
+function savedBannerMessage(type: BannerType, messages: ReturnType<typeof useI18n>["messages"]) {
+  if (type === "hero") return messages.admin.heroSaved;
+  if (type === "announcement") return messages.admin.announcementSaved;
+  return messages.admin.offerSaved;
 }
 
 export interface BannerFormValues {
   id: string;
   title_ar: string;
+  title_en?: string | null;
   subtitle_ar?: string | null;
+  subtitle_en?: string | null;
   link_url: string | null;
   image_url: string | null;
   sort_order: number;
@@ -467,24 +499,27 @@ export function BannerForm({
   categories: AdminCategoryOption[];
 }) {
   const [state, action] = useActionState(saveBanner, initialFormState);
+  const { messages } = useI18n();
   const router = useRouter();
   const type = banner?.type ?? bannerType;
   const [titleAr, setTitleAr] = useState(banner?.title_ar ?? "");
+  const [titleEn, setTitleEn] = useState(banner?.title_en ?? "");
   const [subtitleAr, setSubtitleAr] = useState(banner?.subtitle_ar ?? "");
+  const [subtitleEn, setSubtitleEn] = useState(banner?.subtitle_en ?? "");
   const [linkUrl, setLinkUrl] = useState(banner?.link_url ?? "");
   const [sortOrder, setSortOrder] = useState(String(banner?.sort_order ?? 0));
   const [isActive, setIsActive] = useState(banner?.is_active ?? true);
   const [imageUrl, setImageUrl] = useState(banner?.image_url ?? "");
   const formKey = banner?.id ?? `new-${type}`;
 
-  useFormToast(state, savedBannerMessage(type), () => router.replace(`/admin/homepage#${type}`));
-  const imageLabel = type === "hero" ? "صورة الغلاف" : type === "announcement" ? "صورة اختيارية" : "رابط الصورة";
+  useFormToast(state, savedBannerMessage(type, messages), () => router.replace(`/admin/homepage#${type}`));
+  const imageLabel = type === "hero" ? messages.admin.heroImage : type === "announcement" ? messages.admin.optionalImage : messages.admin.imageUrl;
   const imageHint =
     type === "hero"
-      ? "المقاس: 1600×900 لشرائح الوسط"
+      ? messages.admin.heroHint
       : type === "offer"
-        ? "المقاس: 800×1000 للبطاقة اليسرى والبطاقة اليمنى"
-        : "اختياري. ارتفاع الصورة 36px داخل شريط 48px، object-contain. ارفع حوالي 144×144 أو شعار قصير حوالي 240×96";
+        ? messages.admin.offerHint
+        : messages.admin.announcementHint;
   const previewClassName =
     type === "hero"
       ? "aspect-video w-full max-w-md overflow-hidden rounded-[8px] border border-mist bg-fog"
@@ -498,16 +533,22 @@ export function BannerForm({
       {banner ? <input type="hidden" name="id" value={banner.id} /> : null}
       <input type="hidden" name="type" value={type} />
       <input type="hidden" name="image_url" value={imageUrl} readOnly />
-      <Field label="العنوان">
+      <Field label={messages.admin.titleAr}>
         <Input name="title_ar" value={titleAr} onChange={(event) => setTitleAr(event.target.value)} required />
       </Field>
-      <Field label="العنوان الفرعي">
+      <Field label={messages.admin.titleEn}>
+        <Input name="title_en" value={titleEn} onChange={(event) => setTitleEn(event.target.value)} required />
+      </Field>
+      <Field label={messages.admin.subtitleAr}>
         <Input name="subtitle_ar" value={subtitleAr} onChange={(event) => setSubtitleAr(event.target.value)} />
+      </Field>
+      <Field label={messages.admin.subtitleEn}>
+        <Input name="subtitle_en" value={subtitleEn} onChange={(event) => setSubtitleEn(event.target.value)} />
       </Field>
       <div className="sm:col-span-2">
         <DestinationPicker categories={categories} value={linkUrl} onChange={setLinkUrl} />
       </div>
-      <Field label="الترتيب">
+      <Field label={messages.admin.sortOrder}>
         <Input
           name="sort_order"
           type="number"
@@ -519,7 +560,7 @@ export function BannerForm({
       </Field>
       <label className="flex items-center gap-2 text-[14px]">
         <input type="checkbox" name="is_active" checked={isActive} onChange={(event) => setIsActive(event.target.checked)} />
-        نشط
+        {messages.admin.active}
       </label>
       <div className="sm:col-span-2">
         <Field label={imageLabel}>
@@ -539,8 +580,8 @@ export function BannerForm({
         </Field>
       </div>
       <div className="flex items-center gap-3 sm:col-span-2">
-        <LoadingButton type="submit" pendingLabel={banner ? "جارٍ الحفظ" : "جارٍ الإضافة"}>
-          {banner ? "حفظ البانر" : "إضافة بانر"}
+        <LoadingButton type="submit" pendingLabel={banner ? messages.common.saving : messages.admin.adding}>
+          {banner ? messages.admin.saveBanner : messages.admin.addBanner}
         </LoadingButton>
       </div>
     </form>
@@ -549,13 +590,14 @@ export function BannerForm({
 
 export function MoveBannerForm({ id, direction, disabled }: { id: string; direction: "up" | "down"; disabled?: boolean }) {
   const [state, action] = useActionState(moveBanner, initialFormState);
-  useFormToast(state, "تم تحديث الترتيب");
+  const { messages } = useI18n();
+  useFormToast(state, messages.admin.orderUpdated);
   return (
     <form action={action}>
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="direction" value={direction} />
-      <LoadingButton type="submit" variant="outline" disabled={disabled} pendingLabel="جارٍ النقل">
-        {direction === "up" ? "أعلى" : "أسفل"}
+      <LoadingButton type="submit" variant="outline" disabled={disabled} pendingLabel={messages.admin.moving}>
+        {direction === "up" ? messages.admin.moveUp : messages.admin.moveDown}
       </LoadingButton>
     </form>
   );
@@ -563,11 +605,12 @@ export function MoveBannerForm({ id, direction, disabled }: { id: string; direct
 
 export function DeleteBannerForm({ id }: { id: string }) {
   const [state, action] = useActionState(deleteBanner, initialFormState);
-  useFormToast(state, "تم الحذف");
+  const { messages } = useI18n();
+  useFormToast(state, messages.admin.deleted);
   return (
     <form action={action}>
       <input type="hidden" name="id" value={id} />
-      <ConfirmButton message="حذف هذا البانر؟ لن تُحذف المنتجات.">حذف</ConfirmButton>
+      <ConfirmButton message={messages.admin.deleteBannerConfirm}>{messages.admin.delete}</ConfirmButton>
     </form>
   );
 }

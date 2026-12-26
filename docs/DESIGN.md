@@ -67,7 +67,7 @@ CSS-only. No Framer Motion.
 | `--motion-large` | `480ms` | Hero content/image entrance |
 | `--motion-ease` | `cubic-bezier(0.22, 1, 0.36, 1)` | All storefront transitions |
 
-`prefers-reduced-motion: reduce` disables hero overlay entrance, card lift/zoom, and slider autoplay (slides jump with no transform). Product rails are user-driven scroll only.
+`prefers-reduced-motion: reduce` disables hero overlay entrance, card lift/zoom, slider autoplay, and the homepage category marquee (slides jump with no transform). Product rails are user-driven scroll only.
 
 ### Toasts
 
@@ -96,7 +96,7 @@ One sonner toaster at the root (`AppToaster` in `app/layout.tsx`). Same stack on
 
 ## Storefront
 
-White canvas, near-black text, gray secondary text, gray borders, and one retail red. Retail red is `#a92222`, sampled from the live storefront sale-price token `rgb(169, 34, 34)`. The fallback `#E10600` was not used. Red is the current price, the `يوفر` line, the hero CTA, and the خصم badge. The announcement bar is carbon ink. Product cards use a hairline and the allowed depth shadow. Product and banner images use an 8px radius. IBM Plex Sans Arabic stays the storefront face. The admin shell stays on the carbon workspace.
+Storefront tokens follow the Sana Phone retail system: ink `#1d1d1f`, muted `#6e6e73`, line `#d8d8dd`, ice `#f5f5f7`, primary `#1846d1`, navy `#0f2a7a`, deal `#e11d2e`. Tajawal is the storefront face. Sale prices, savings, and the خصم badge use deal red. Cart and primary CTAs use the blue pill. Header glass is `rgba(255,255,255,0.78)` with blur. Product cards use 20px radius and a light shadow. The admin shell stays on the carbon workspace.
 
 Homepage order:
 
@@ -117,7 +117,7 @@ Keep the order: announcement marquee, billboard (visual-left offer, center slide
 
 ### Header chrome
 
-Mobile (`lg` and below): hamburger visual-right corner; search + cart visual-left; centered logo. Header is `h-16`. The hamburger opens a start-edge paper side sheet (`min(360px, 88vw)`, `h-dvh`) with who is logged in, customer destinations including طلباتي, guest login/signup, then categories and brands that have an active product in that category (`getCategoryBrandMap` from `products.category_id` + `brand_id`), linking to `/categories/[slug]?brand=`. Desktop (`lg+`): logo at the start, fog search, الأقسام panel, account, wishlist, cart — do not center the logo. Storefront dark mode sets `dark` on `html` from `localStorage` `doly-theme`, or `prefers-color-scheme` when unset. `/admin` removes `dark` and keeps the carbon workspace. Search is `GET /products?search=`. Cart drawer reuses `useCart`; `/cart` remains the full page. Footer uses `max-w-[1440px]`, live categories from `getCategories()`, honest shipping/returns copy, and WhatsApp when configured.
+Mobile (`lg` and below): hamburger visual-right corner; wishlist + blue cart pill visual-left; centered logo; full-width ice search under the header row. The hamburger opens a start-edge paper side sheet (`min(360px, 88vw)`, `h-dvh`) with who is logged in, customer destinations including طلباتي, guest login/signup, then categories and brands that have an active product in that category (`getCategoryBrandMap` from `products.category_id` + `brand_id`), linking to `/categories/[slug]?brand=`. Desktop (`lg+`): logo at the start, fog search, الأقسام panel, account, wishlist, cart — do not center the logo. Storefront dark mode sets `dark` on `html` from `localStorage` `doly-theme`, or `prefers-color-scheme` when unset. `/admin` removes `dark` and keeps the carbon workspace. Search is `GET /products?search=`. Cart drawer reuses `useCart`; `/cart` remains the full page. Footer uses `max-w-[1440px]`, live categories from `getCategories()`, honest shipping/returns copy, and WhatsApp when configured.
 
 ### Header logo
 

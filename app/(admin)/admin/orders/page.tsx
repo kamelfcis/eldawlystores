@@ -2,7 +2,6 @@ import Link from "next/link";
 import { MessageCircle } from "lucide-react";
 import {
   AdminEmpty,
-  AdminError,
   AdminList,
   AdminListCell,
   AdminListRow,
@@ -11,23 +10,20 @@ import {
   adminFilterChipClass,
   formatAdminTime,
 } from "@/components/admin/admin-ui";
+import { AdminError } from "@/components/admin/admin-error";
 import { OrderStatusForm } from "@/components/admin/order-status-form";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/money";
 import { customerTelHref, customerWhatsAppHref } from "@/lib/orders/customer-contact";
 import { ORDER_STATUSES, allowedOrderStatuses, listAdminOrders } from "@/lib/orders";
+import { getI18n } from "@/lib/i18n/server";
+import { interpolate } from "@/lib/i18n/messages";
 import type { OrderStatus } from "@/lib/types/database";
 
-export const metadata = { title: "إدارة الطلبات" };
-
-const statusLabels: Record<OrderStatus, string> = {
-  pending: "معلق",
-  confirmed: "مؤكد",
-  shipped: "تم الشحن",
-  delivered: "تم التسليم",
-  cancelled: "ملغي",
-  rejected: "مرفوض",
-};
+export async function generateMetadata() {
+  const { messages } = await getI18n();
+  return { title: messages.admin.manageOrders };
+}
 
 const statusColors: Record<OrderStatus, string> = {
   pending: "#c47b12",
@@ -55,40 +51,51 @@ export default async function AdminOrdersPage({
 }: {
   searchParams: Promise<{ status?: string }>;
 }) {
-  const params = await searchParams;
+  const [{ locale, messages }, params] = await Promise.all([getI18n(), searchParams]);
   const status = isStatus(params.status) ? params.status : undefined;
   const { orders, error } = await listAdminOrders(status ? { status } : undefined);
+  const countLocale = locale === "en" ? "en-GB" : "ar-EG";
 
   return (
     <AdminPage
-      title="الطلبات"
+      title={messages.admin.orders}
       meta={
         <p className="text-[14px] text-graphite">
-          {orders.length.toLocaleString("ar-EG")} طلب
-          {status ? ` · ${statusLabels[status]}` : ""}
+          {interpolate(messages.admin.orderCount, { count: orders.length.toLocaleString(countLocale) })}
+          {status ? ` · ${messages.status[status]}` : ""}
         </p>
       }
       action={
         <Button asChild variant="outline">
-          <a href="/api/admin/export?resource=orders">تصدير Excel</a>
+          <a href="/api/admin/export?resource=orders">{messages.admin.exportExcel}</a>
         </Button>
       }
     >
       <AdminError message={error} />
       <div className="flex flex-wrap gap-2">
         <Link href="/admin/orders" className={adminFilterChipClass(!status)}>
-          الكل
+          {messages.common.all}
         </Link>
         {ORDER_STATUSES.map((value) => (
           <Link key={value} href={`/admin/orders?status=${value}`} className={adminFilterChipClass(status === value)}>
-            {statusLabels[value]}
+            {messages.status[value]}
           </Link>
         ))}
       </div>
       {orders.length === 0 ? (
-        <AdminEmpty>{status ? "لا توجد طلبات بهذه الحالة." : "لا توجد طلبات بعد."}</AdminEmpty>
+        <AdminEmpty>{status ? messages.admin.noOrdersStatus : messages.admin.noOrders}</AdminEmpty>
       ) : (
-        <AdminList columns={["رقم الطلب", "العميل", "الهاتف", "الإجمالي", "التاريخ", "الحالة"]} gridClass={orderColumns}>
+        <AdminList
+          columns={[
+            messages.admin.orderNumber,
+            messages.admin.customer,
+            messages.admin.phone,
+            messages.admin.total,
+            messages.admin.date,
+            messages.admin.status,
+          ]}
+          gridClass={orderColumns}
+        >
           {orders.map((order) => {
             const telHref = customerTelHref(order.customerPhone);
             const whatsappHref = customerWhatsAppHref(order.customerPhone);
@@ -101,15 +108,15 @@ export default async function AdminOrdersPage({
                 className="border-s-[2px]"
                 style={{ borderColor: orderRowEdgeColor(order.status) }}
               >
-                <AdminListCell label="رقم الطلب">
+                <AdminListCell label={messages.admin.orderNumber}>
                   <Link href={`/admin/orders/${order.id}`} className="font-mono font-bold text-carbon-ink underline-offset-2 hover:underline">
                     {order.orderNumber}
                   </Link>
                 </AdminListCell>
-                <AdminListCell label="العميل">
+                <AdminListCell label={messages.admin.customer}>
                   <span className="text-[14px] text-carbon-ink">{order.customerName}</span>
                 </AdminListCell>
-                <AdminListCell label="الهاتف">
+                <AdminListCell label={messages.admin.phone}>
                   <div className="flex flex-wrap items-center gap-2">
                     {telHref ? (
                       <a href={telHref} dir="ltr" className="inline-flex min-h-10 items-center text-graphite underline-offset-2 hover:underline">
@@ -125,7 +132,7 @@ export default async function AdminOrdersPage({
                         href={whatsappHref}
                         target="_blank"
                         rel="noopener noreferrer"
-                        aria-label="واتساب"
+                        aria-label={messages.admin.whatsapp}
                         className="inline-flex min-h-10 items-center text-carbon-ink focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-carbon-ink"
                       >
                         <MessageCircle size={14} aria-hidden="true" />
@@ -133,15 +140,15 @@ export default async function AdminOrdersPage({
                     ) : null}
                   </div>
                 </AdminListCell>
-                <AdminListCell label="الإجمالي">
-                  <span className="text-[14px] text-carbon-ink">{formatMoney(order.totalPiasters)}</span>
+                <AdminListCell label={messages.admin.total}>
+                  <span className="text-[14px] text-carbon-ink">{formatMoney(order.totalPiasters, locale)}</span>
                 </AdminListCell>
-                <AdminListCell label="التاريخ">
-                  <span className="text-graphite">{formatAdminTime(order.createdAt)}</span>
+                <AdminListCell label={messages.admin.date}>
+                  <span className="text-graphite">{formatAdminTime(order.createdAt, locale)}</span>
                 </AdminListCell>
-                <AdminListCell label="الحالة">
+                <AdminListCell label={messages.admin.status}>
                   <div className="flex flex-wrap items-center gap-2">
-                    <StatusPill color={statusColors[order.status]}>{statusLabels[order.status]}</StatusPill>
+                    <StatusPill color={statusColors[order.status]}>{messages.status[order.status]}</StatusPill>
                     {!terminal ? (
                       <OrderStatusForm
                         orderId={order.id}

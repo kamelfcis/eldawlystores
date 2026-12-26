@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useI18n } from "@/components/i18n/locale-provider";
 
 type NetState = "offline" | "weak" | "restored" | null;
 
@@ -27,11 +28,28 @@ function connectionWeak() {
 }
 
 export function StorePwa() {
+  const { messages } = useI18n();
   const [updateReady, setUpdateReady] = useState<ServiceWorker | null>(null);
   const [net, setNet] = useState<NetState>(null);
 
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
+
+    if (process.env.NODE_ENV !== "production") {
+      void navigator.serviceWorker.getRegistrations().then((regs) => {
+        regs.forEach((reg) => {
+          void reg.unregister();
+        });
+      });
+      if ("caches" in window) {
+        void caches.keys().then((keys) => {
+          keys.forEach((key) => {
+            void caches.delete(key);
+          });
+        });
+      }
+      return;
+    }
 
     let registration: ServiceWorkerRegistration | undefined;
     const onControllerChange = () => {
@@ -105,19 +123,19 @@ export function StorePwa() {
   }
 
   const netLabel =
-    net === "offline" ? "أنت تعمل بدون اتصال مؤقتاً" : net === "weak" ? "الاتصال ضعيف" : net === "restored" ? "تم استعادة الاتصال" : null;
+    net === "offline" ? messages.pwa.offline : net === "weak" ? messages.pwa.weak : net === "restored" ? messages.pwa.restored : null;
 
   return (
     <>
       {updateReady ? (
         <div className="fixed end-4 bottom-20 z-50 flex items-center gap-3 rounded-[8px] border border-retail-line bg-paper-white px-3 py-2 text-[14px] text-retail-ink">
-          <span>يتوفر تحديث جديد</span>
+          <span>{messages.pwa.updateReady}</span>
           <button
             type="button"
             className="rounded-[4px] bg-carbon-ink px-3 py-1 text-[14px] font-bold tracking-[0.038em] text-paper-white"
             onClick={applyUpdate}
           >
-            تحديث
+            {messages.pwa.update}
           </button>
         </div>
       ) : null}

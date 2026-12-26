@@ -41,8 +41,10 @@ export interface Database {
         Row: {
           id: string;
           name_ar: string;
+          name_en: string | null;
           slug: string;
           description_ar: string | null;
+          description_en: string | null;
           image_url: string | null;
           sort_order: number;
           created_at: string;
@@ -52,7 +54,7 @@ export interface Database {
         Relationships: [],
       };
       brands: {
-        Row: { id: string; name: string; slug: string; logo_url: string | null; created_at: string };
+        Row: { id: string; name: string; name_ar: string | null; slug: string; logo_url: string | null; created_at: string };
         Insert: Partial<Database["public"]["Tables"]["brands"]["Row"]> & { name: string; slug: string };
         Update: Partial<Database["public"]["Tables"]["brands"]["Row"]>;
         Relationships: [],
@@ -61,8 +63,10 @@ export interface Database {
         Row: {
           id: string;
           name_ar: string;
+          name_en: string | null;
           slug: string;
           description_ar: string | null;
+          description_en: string | null;
           category_id: string;
           brand_id: string | null;
           status: ProductStatus;
@@ -115,7 +119,7 @@ export interface Database {
         ];
       };
       product_images: {
-        Row: { id: string; product_id: string; url: string; alt_text: string | null; sort_order: number };
+        Row: { id: string; product_id: string; url: string; alt_text: string | null; alt_text_en: string | null; sort_order: number };
         Insert: Partial<Database["public"]["Tables"]["product_images"]["Row"]> & { product_id: string; url: string };
         Update: Partial<Database["public"]["Tables"]["product_images"]["Row"]>;
         Relationships: [],
@@ -250,7 +254,7 @@ export interface Database {
         Relationships: [],
       };
       homepage_banners: {
-        Row: { id: string; title_ar: string; subtitle_ar: string | null; image_url: string | null; link_url: string | null; sort_order: number; is_active: boolean; type: BannerType };
+        Row: { id: string; title_ar: string; title_en: string | null; subtitle_ar: string | null; subtitle_en: string | null; image_url: string | null; link_url: string | null; sort_order: number; is_active: boolean; type: BannerType };
         Insert: Partial<Database["public"]["Tables"]["homepage_banners"]["Row"]> & { title_ar: string };
         Update: Partial<Database["public"]["Tables"]["homepage_banners"]["Row"]>;
         Relationships: [],
@@ -280,7 +284,7 @@ export interface Database {
         Relationships: [],
       };
     };
-    Views: {};
+    Views: Record<string, never>;
     Functions: {
       create_checkout_order: {
         Args: {
@@ -324,5 +328,5 @@ export interface ProductWithDetails extends Product {
   variants: ProductVariant[];
   images: Database["public"]["Tables"]["product_images"]["Row"][];
   defaultVariant: ProductVariant;
-  specs: Array<{ label: string; value: string }>;
+  specs: Array<{ label: string; value: string; label_en?: string; value_en?: string }>;
 }

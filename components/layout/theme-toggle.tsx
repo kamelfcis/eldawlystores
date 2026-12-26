@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
+import { useI18n } from "@/components/i18n/locale-provider";
 
 const STORAGE_KEY = "doly-theme";
 
@@ -20,10 +21,12 @@ export function applyStoreTheme(theme: "light" | "dark") {
 }
 
 export function ThemeToggle() {
+  const { messages } = useI18n();
   const [theme, setTheme] = useState<"light" | "dark">("light");
 
   useEffect(() => {
-    setTheme(document.documentElement.classList.contains("dark") ? "dark" : readStoreTheme());
+    const next = document.documentElement.classList.contains("dark") ? "dark" : readStoreTheme();
+    void Promise.resolve(next).then(setTheme);
   }, []);
 
   function toggle() {
@@ -40,7 +43,7 @@ export function ThemeToggle() {
       type="button"
       onClick={toggle}
       aria-pressed={dark}
-      aria-label={dark ? "الوضع الفاتح" : "الوضع الداكن"}
+      aria-label={dark ? messages.common.lightMode : messages.common.darkMode}
       className="inline-flex size-11 items-center justify-center text-carbon-ink hover:opacity-70"
     >
       {dark ? <Sun className="h-5 w-5" strokeWidth={1.5} /> : <Moon className="h-5 w-5" strokeWidth={1.5} />}

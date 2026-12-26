@@ -1,5 +1,6 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
@@ -14,7 +15,8 @@ export async function logout() {
     }
   }
 
-  redirect("/account/login");
+  const referer = (await headers()).get("referer") ?? "";
+  redirect(referer.includes("/admin") ? "/admin/login" : "/");
 }
 
 /** @deprecated Use logout — kept for plan/checklist naming */

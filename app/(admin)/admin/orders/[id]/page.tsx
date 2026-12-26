@@ -3,7 +3,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   AdminEmpty,
-  AdminError,
   AdminList,
   AdminListCell,
   AdminListRow,
@@ -11,20 +10,21 @@ import {
   StatusPill,
   formatAdminTime,
 } from "@/components/admin/admin-ui";
+import { AdminError } from "@/components/admin/admin-error";
 import { OrderStatusForm } from "@/components/admin/order-status-form";
 import { customerTelHref, customerWhatsAppHref } from "@/lib/orders/customer-contact";
+import { formatOrderReceipt } from "@/lib/orders/receipt";
 import { allowedOrderStatuses, getAdminOrder, type AdminOrderDetail, type AdminOrderHistoryEntry } from "@/lib/orders";
 import { formatMoney } from "@/lib/money";
 import type { OrderStatus } from "@/lib/types/database";
+import { getI18n } from "@/lib/i18n/server";
+import { interpolate, type Messages } from "@/lib/i18n/messages";
+import type { Locale } from "@/lib/i18n/config";
 
-const statusLabels: Record<OrderStatus, string> = {
-  pending: "معلق",
-  confirmed: "مؤكد",
-  shipped: "تم الشحن",
-  delivered: "تم التسليم",
-  cancelled: "ملغي",
-  rejected: "مرفوض",
-};
+export async function generateMetadata() {
+  const { messages } = await getI18n();
+  return { title: messages.admin.order };
+}
 
 const statusColors: Record<OrderStatus, string> = {
   pending: "#c47b12",
@@ -42,6 +42,7 @@ const contactLinkClass =
 
 export default async function AdminOrderPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  const { locale, messages } = await getI18n();
   const { order, error } = await getAdminOrder(id);
   if (!order && !error) notFound();
 
@@ -53,18 +54,18 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
             {order.orderNumber}
           </span>
         ) : (
-          "الطلب"
+          messages.admin.order
         )
       }
       accentColor={order ? statusColors[order.status] : undefined}
       breadcrumb={
         order ? (
-          <nav className="text-[14px] text-graphite" aria-label="مسار التنقل">
+          <nav className="text-[14px] text-graphite" aria-label={messages.pages.breadcrumb}>
             <Link
               href="/admin/orders"
               className="text-carbon-ink underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-carbon-ink"
             >
-              الطلبات
+              {messages.admin.orders}
             </Link>
             <span> · </span>
             <span className="font-mono text-carbon-ink" dir="ltr">
@@ -77,27 +78,27 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
         order ? (
           <div className="flex flex-wrap items-baseline gap-2">
             <p className="text-[14px] text-graphite">
-              {formatAdminTime(order.createdAt)} · {order.items.length} أصناف
+              {formatAdminTime(order.createdAt, locale)} · {interpolate(messages.admin.itemsCount, { count: order.items.length })}
             </p>
-            <p className="text-[16px] font-bold text-carbon-ink">{formatMoney(order.totalPiasters)}</p>
+            <p className="text-[16px] font-bold text-carbon-ink">{formatMoney(order.totalPiasters, locale)}</p>
           </div>
         ) : null
       }
       action={
         <div className="flex flex-wrap items-center gap-2">
-          {order ? <StatusPill color={statusColors[order.status]}>{statusLabels[order.status]}</StatusPill> : null}
+          {order ? <StatusPill color={statusColors[order.status]}>{messages.status[order.status]}</StatusPill> : null}
           <Link
             href="/admin/orders"
             className="inline-flex h-10 items-center rounded-[4px] border border-carbon-ink px-3 text-[14px] font-bold tracking-[0.038em] text-carbon-ink focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-carbon-ink"
           >
-            العودة إلى الطلبات
+            {messages.admin.backToOrders}
           </Link>
         </div>
       }
     >
       <AdminError message={error} />
       {!order ? (
-        <AdminEmpty>تعذر عرض الطلب.</AdminEmpty>
+        <AdminEmpty>{messages.admin.orderLoadFailed}</AdminEmpty>
       ) : (
         <>
           <div>
@@ -108,11 +109,11 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
             />
           </div>
           <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-            <ItemsCard order={order} />
+            <ItemsCard order={order} locale={locale} messages={messages} />
             <aside className="rounded-[8px] border border-mist bg-paper-white p-4 text-[14px]">
-              <CustomerBlock order={order} />
-              <ShippingBlock lines={order.addressLines} />
-              <HistoryBlock entries={order.history} />
+              <CustomerBlock order={order} locale={locale} messages={messages} />
+              <ShippingBlock lines={order.addressLines} messages={messages} />
+              <HistoryBlock entries={order.history} locale={locale} messages={messages} />
             </aside>
           </div>
         </>
@@ -121,21 +122,21 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
   );
 }
 
-function ItemsCard({ order }: { order: AdminOrderDetail }) {
+function ItemsCard({ order, locale, messages }: { order: AdminOrderDetail; locale: Locale; messages: Messages }) {
   return (
     <section className="rounded-[8px] border border-mist bg-paper-white p-4">
-      <h2 className="text-[14px] font-bold tracking-[0.038em]">الأصناف</h2>
+      <h2 className="text-[14px] font-bold tracking-[0.038em]">{messages.admin.items}</h2>
       {order.items.length === 0 ? (
-        <p className="mt-3 text-[14px] text-graphite">لا توجد أصناف.</p>
+        <p className="mt-3 text-[14px] text-graphite">{messages.admin.noItemsOrder}</p>
       ) : (
         <div className="mt-3">
-          <AdminList columns={["المنتج", "SKU", "الكمية", "سعر الوحدة", "الإجمالي"]} gridClass={itemColumns} flush>
+          <AdminList columns={[messages.admin.product, "SKU", messages.admin.quantity, messages.admin.unitPrice, messages.admin.total]} gridClass={itemColumns} flush>
             {order.items.map((item) => {
               const sku = item.sku.trim() || "—";
               const lineTotal = item.quantity * item.unitPricePiasters;
               return (
                 <AdminListRow key={item.id} gridClass={itemColumns}>
-                  <AdminListCell label="المنتج">
+                  <AdminListCell label={messages.admin.product}>
                     <div className="flex min-w-0 items-center gap-3">
                       <div className="relative size-[72px] shrink-0 overflow-hidden rounded-[8px] bg-fog outline outline-1 outline-offset-[-1px] outline-mist">
                         <Image
@@ -154,14 +155,14 @@ function ItemsCard({ order }: { order: AdminOrderDetail }) {
                       {sku}
                     </p>
                   </AdminListCell>
-                  <AdminListCell label="الكمية">
+                  <AdminListCell label={messages.admin.quantity}>
                     <p className="text-carbon-ink">{item.quantity}</p>
                   </AdminListCell>
-                  <AdminListCell label="سعر الوحدة">
-                    <p className="text-carbon-ink">{formatMoney(item.unitPricePiasters)}</p>
+                  <AdminListCell label={messages.admin.unitPrice}>
+                    <p className="text-carbon-ink">{formatMoney(item.unitPricePiasters, locale)}</p>
                   </AdminListCell>
-                  <AdminListCell label="الإجمالي">
-                    <p className="text-carbon-ink">{formatMoney(lineTotal)}</p>
+                  <AdminListCell label={messages.admin.total}>
+                    <p className="text-carbon-ink">{formatMoney(lineTotal, locale)}</p>
                   </AdminListCell>
                 </AdminListRow>
               );
@@ -171,34 +172,54 @@ function ItemsCard({ order }: { order: AdminOrderDetail }) {
       )}
       <div className="mt-4 space-y-2 border-t border-mist pt-4 text-[14px]">
         <div className="flex justify-between gap-3 text-graphite">
-          <p>فرعي</p>
-          <p>{formatMoney(order.subtotalPiasters)}</p>
+          <p>{messages.admin.subtotal}</p>
+          <p>{formatMoney(order.subtotalPiasters, locale)}</p>
         </div>
         <div className="flex justify-between gap-3 text-graphite">
-          <p>شحن</p>
-          <p>{formatMoney(order.shippingPiasters)}</p>
+          <p>{messages.admin.shipping}</p>
+          <p>{formatMoney(order.shippingPiasters, locale)}</p>
         </div>
         <div className="flex justify-between gap-3 text-graphite">
-          <p>خصم</p>
-          <p>{formatMoney(order.discountPiasters)}</p>
+          <p>{messages.admin.discount}</p>
+          <p>{formatMoney(order.discountPiasters, locale)}</p>
         </div>
         <div className="flex justify-between gap-3 text-[16px] font-bold text-carbon-ink">
-          <p>الإجمالي</p>
-          <p>{formatMoney(order.totalPiasters)}</p>
+          <p>{messages.admin.total}</p>
+          <p>{formatMoney(order.totalPiasters, locale)}</p>
         </div>
       </div>
     </section>
   );
 }
 
-function CustomerBlock({ order }: { order: AdminOrderDetail }) {
+function CustomerBlock({ order, locale, messages }: { order: AdminOrderDetail; locale: Locale; messages: Messages }) {
   const telHref = customerTelHref(order.customerPhone);
-  const whatsappHref = customerWhatsAppHref(order.customerPhone);
+  const baseWhatsApp = customerWhatsAppHref(order.customerPhone);
+  const receipt = formatOrderReceipt({
+    orderNumber: order.orderNumber,
+    customerName: order.customerName,
+    customerEmail: order.customerEmail,
+    customerPhone: order.customerPhone,
+    shippingAddress: order.shippingAddress,
+    paymentMethod: order.paymentMethod,
+    status: order.status,
+    subtotalFormatted: formatMoney(order.subtotalPiasters, locale),
+    shippingFormatted: formatMoney(order.shippingPiasters, locale),
+    discountFormatted: formatMoney(order.discountPiasters, locale),
+    totalFormatted: formatMoney(order.totalPiasters, locale),
+    lines: order.items.map((item) => ({
+      productName: item.productName,
+      sku: item.sku,
+      quantity: item.quantity,
+      lineTotalFormatted: formatMoney(item.unitPricePiasters * item.quantity, locale),
+    })),
+  }, { locale });
+  const whatsappHref = baseWhatsApp ? `${baseWhatsApp}?text=${encodeURIComponent(receipt)}` : null;
   const email = order.customerEmail.trim();
 
   return (
     <div>
-      <h2 className="text-[14px] font-bold tracking-[0.038em]">العميل</h2>
+      <h2 className="text-[14px] font-bold tracking-[0.038em]">{messages.admin.customer}</h2>
       <div className="mt-3 space-y-2">
         <p className="text-carbon-ink">{order.customerName}</p>
         {telHref ? (
@@ -215,7 +236,7 @@ function CustomerBlock({ order }: { order: AdminOrderDetail }) {
         {whatsappHref ? (
           <p>
             <a href={whatsappHref} className={contactLinkClass} target="_blank" rel="noopener noreferrer">
-              واتساب
+              {messages.admin.whatsapp}
             </a>
           </p>
         ) : null}
@@ -231,13 +252,13 @@ function CustomerBlock({ order }: { order: AdminOrderDetail }) {
   );
 }
 
-function ShippingBlock({ lines }: { lines: string[] }) {
+function ShippingBlock({ lines, messages }: { lines: string[]; messages: Messages }) {
   return (
     <div className="mt-4 border-t border-mist pt-4">
-      <h2 className="text-[14px] font-bold tracking-[0.038em]">الشحن</h2>
+      <h2 className="text-[14px] font-bold tracking-[0.038em]">{messages.admin.shipping}</h2>
       <div className="mt-3">
         {lines.length === 0 ? (
-          <p className="text-graphite">لا يوجد عنوان.</p>
+          <p className="text-graphite">{messages.admin.noAddress}</p>
         ) : (
           <ul className="space-y-1" role="list">
             {lines.map((line) => (
@@ -250,12 +271,20 @@ function ShippingBlock({ lines }: { lines: string[] }) {
   );
 }
 
-function HistoryBlock({ entries }: { entries: AdminOrderHistoryEntry[] }) {
+function HistoryBlock({
+  entries,
+  locale,
+  messages,
+}: {
+  entries: AdminOrderHistoryEntry[];
+  locale: Locale;
+  messages: Messages;
+}) {
   return (
     <div className="mt-4 border-t border-mist pt-4">
-      <h2 className="text-[14px] font-bold tracking-[0.038em]">سجل الحالة</h2>
+      <h2 className="text-[14px] font-bold tracking-[0.038em]">{messages.admin.statusHistory}</h2>
       {entries.length === 0 ? (
-        <p className="mt-3 text-[14px] text-graphite">لا يوجد سجل بعد.</p>
+        <p className="mt-3 text-[14px] text-graphite">{messages.admin.noHistory}</p>
       ) : (
         <ol className="relative mt-3 space-y-4 border-s border-mist ps-4" role="list">
           {entries.map((entry) => (
@@ -265,8 +294,8 @@ function HistoryBlock({ entries }: { entries: AdminOrderHistoryEntry[] }) {
                 className="absolute -start-[21px] top-1.5 size-2.5 rounded-full"
                 style={{ backgroundColor: statusColors[entry.status] }}
               />
-              <StatusPill color={statusColors[entry.status]}>{statusLabels[entry.status]}</StatusPill>
-              <p className="mt-1 text-graphite">{formatAdminTime(entry.createdAt)}</p>
+              <StatusPill color={statusColors[entry.status]}>{messages.status[entry.status]}</StatusPill>
+              <p className="mt-1 text-graphite">{formatAdminTime(entry.createdAt, locale)}</p>
               {entry.note ? <p className="mt-1">{entry.note}</p> : null}
             </li>
           ))}

@@ -1,8 +1,15 @@
-import { type NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
 
 export async function middleware(request: NextRequest) {
-  return updateSession(request);
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-doly-path", request.nextUrl.pathname);
+  const nextRequest = new NextRequest(request, { headers: requestHeaders });
+  const response = await updateSession(nextRequest);
+  if (response instanceof NextResponse) {
+    response.headers.set("x-doly-path", request.nextUrl.pathname);
+  }
+  return response;
 }
 
 export const config = {

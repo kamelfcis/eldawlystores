@@ -23,7 +23,7 @@ describe("deleteProduct archive-when-linked", () => {
     expect(actions).toContain("archiveBecauseLinked");
     expect(actions).toContain("لا يمكن حذف المنتج لأنه مرتبط بطلبات. تم أرشفته.");
     expect(actions).toContain("لا يمكن حذف المنتج لأن بيانات أخرى تعتمد عليه. تم أرشفته.");
-    expect(productForm).toContain("useFormToast(state, \"تم حذف المنتج\")");
+    expect(productForm).toContain("useFormToast(state, messages.admin.productDeleted)");
   });
 });
 
@@ -34,7 +34,7 @@ describe("admin product editor", () => {
     expect(productsPage).toContain("border-t-2");
     expect(productsPage).toContain("border-t-category-blue");
     expect(productForm).toContain("ProductSpecsField");
-    expect(productForm).toContain("useFormToast(state, \"تم حفظ المنتج\")");
+    expect(productForm).toContain("useFormToast(state, messages.admin.saveProduct)");
     expect(queries).toContain("document");
     expect(queries).toContain("specs: parseProductDocument(product.document).specs");
     expect(catalog).toContain("document");

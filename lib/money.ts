@@ -1,8 +1,17 @@
+import type { Locale } from "@/lib/i18n/config";
+
 /** All money stored as integer piasters (1 EGP = 100 piasters). */
 
-export function formatMoney(piasters: number): string {
-  const pounds = piasters / 100;
-  return `${pounds.toLocaleString("ar-EG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ج.م`;
+export function formatMoney(piasters: number, locale: Locale = "ar"): string {
+  const pounds = Math.round(piasters) / 100;
+  const options: Intl.NumberFormatOptions = {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  };
+  if (locale === "en") {
+    return `EGP ${pounds.toLocaleString("en-EG", options)}`;
+  }
+  return `${pounds.toLocaleString("ar-EG", options)} ج.م`;
 }
 
 export function piastersToPounds(piasters: number): number {

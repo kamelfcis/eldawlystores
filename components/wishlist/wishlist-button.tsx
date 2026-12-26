@@ -4,6 +4,7 @@ import { Heart } from "lucide-react";
 import { useWishlist } from "@/components/wishlist/wishlist-provider";
 import { notify } from "@/lib/feedback/notify";
 import { cn } from "@/lib/utils/cn";
+import { useI18n } from "@/components/i18n/locale-provider";
 
 export function WishlistButton({
   productId,
@@ -13,12 +14,13 @@ export function WishlistButton({
   className?: string;
 }) {
   const { has, toggle } = useWishlist();
+  const { messages } = useI18n();
   const saved = has(productId);
 
   return (
     <button
       type="button"
-      aria-label={saved ? "إزالة من المفضلة" : "أضف إلى المفضلة"}
+      aria-label={saved ? messages.product.wishlistRemove : messages.product.wishlistAdd}
       aria-pressed={saved}
       className={cn(
         "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[4px] border border-retail-line bg-paper-white text-retail-ink transition-opacity hover:opacity-80 focus-visible:outline focus-visible:outline-1 focus-visible:outline-retail-ink",
@@ -27,7 +29,7 @@ export function WishlistButton({
       onClick={(event) => {
         event.preventDefault();
         event.stopPropagation();
-        notify.success(saved ? "أُزيل من المفضلة" : "أُضيف إلى المفضلة");
+        notify.success(saved ? messages.product.wishlistRemoved : messages.product.wishlistAdded);
         toggle(productId);
       }}
     >

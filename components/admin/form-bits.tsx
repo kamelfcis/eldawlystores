@@ -6,6 +6,8 @@ import { finishOperation, startOperation } from "@/lib/loading/operations";
 import { useDeferredBusy } from "@/components/loading/use-deferred-busy";
 import { cn } from "@/lib/utils/cn";
 import type { FormState } from "@/lib/admin/actions";
+import { useI18n } from "@/components/i18n/locale-provider";
+import { localizeAdminError } from "@/lib/i18n/admin-errors";
 
 export const selectClass =
   "flex h-10 w-full rounded-[4px] border border-ash-border bg-paper-white px-3 text-[14px] text-carbon-ink";
@@ -13,9 +15,10 @@ export const selectClass =
 export const initialFormState: FormState = { error: null, saved: false, notice: null };
 
 export function FormNote({ state }: { state: FormState }) {
-  if (state.error) return <p className="text-[14px] text-carbon-ink">{state.error}</p>;
-  if (state.notice) return <p className="text-[14px] text-graphite">{state.notice}</p>;
-  if (state.saved) return <p className="text-[14px] text-carbon-ink">تم الحفظ</p>;
+  const { locale, messages } = useI18n();
+  if (state.error) return <p className="text-[14px] text-carbon-ink">{localizeAdminError(state.error, locale)}</p>;
+  if (state.notice) return <p className="text-[14px] text-graphite">{localizeAdminError(state.notice, locale)}</p>;
+  if (state.saved) return <p className="text-[14px] text-carbon-ink">{messages.admin.saved}</p>;
   return null;
 }
 
@@ -38,9 +41,15 @@ export function ConfirmButton({
   variant?: "ember" | "quiet";
 }) {
   const { pending } = useFormStatus();
+  const { messages } = useI18n();
   const showFeedback = useDeferredBusy(pending);
   const operationId = useId();
-  const pendingLabel = children === "حذف" ? "جارٍ الحذف" : children === "أرشفة" ? "جارٍ الأرشفة" : "جارٍ التنفيذ";
+  const pendingLabel =
+    children === messages.admin.delete
+      ? messages.admin.deleting
+      : children === messages.admin.archiveProduct
+        ? messages.admin.archiving
+        : messages.admin.working;
 
   useEffect(() => {
     if (!pending) return;

@@ -7,15 +7,7 @@ import type { OrderStatus } from "@/lib/types/database";
 import { LoadingButton } from "@/components/loading/loading-button";
 import { useFormToast } from "@/lib/feedback/use-form-toast";
 import { initialFormState, selectClass } from "./form-bits";
-
-const statusLabels: Record<OrderStatus, string> = {
-  pending: "معلق",
-  confirmed: "مؤكد",
-  shipped: "تم الشحن",
-  delivered: "تم التسليم",
-  cancelled: "ملغي",
-  rejected: "مرفوض",
-};
+import { useI18n } from "@/components/i18n/locale-provider";
 
 export function OrderStatusForm({
   orderId,
@@ -26,8 +18,9 @@ export function OrderStatusForm({
   status: OrderStatus;
   allowedStatuses?: OrderStatus[];
 }) {
+  const { messages } = useI18n();
   const [state, action] = useActionState(saveAdminOrderStatus, initialFormState);
-  useFormToast(state, "تم تحديث حالة الطلب");
+  useFormToast(state, messages.admin.statusUpdated);
   const options = allowedStatuses ?? allowedOrderStatuses(status);
   const terminal = options.length <= 1;
   const [selected, setSelected] = useState(status);
@@ -42,20 +35,19 @@ export function OrderStatusForm({
         onChange={(event) => setSelected(event.target.value as OrderStatus)}
         disabled={terminal}
         className={`${selectClass} h-10 w-full sm:w-auto disabled:opacity-50`}
-        aria-label="حالة الطلب"
+        aria-label={messages.admin.orderStatus}
       >
         {options.map((value) => (
           <option key={value} value={value}>
-            {statusLabels[value]}
+            {messages.status[value]}
           </option>
         ))}
       </select>
-      <LoadingButton type="submit" pendingLabel="جارٍ الحفظ" disabled={terminal || unchanged}>
-        حفظ
+      <LoadingButton type="submit" pendingLabel={messages.common.saving} disabled={terminal || unchanged}>
+        {messages.admin.save}
       </LoadingButton>
-      {terminal ? <p className="text-[14px] text-graphite">لا يمكن تغيير الحالة</p> : null}
+      {terminal ? <p className="text-[14px] text-graphite">{messages.admin.cannotChangeStatus}</p> : null}
     </form>
   );
 }
 
-export { statusLabels as orderStatusLabels };

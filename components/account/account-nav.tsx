@@ -3,15 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils/cn";
+import { useI18n } from "@/components/i18n/locale-provider";
 
 type NavLink = { href: string; label: string; exact?: boolean };
-
-const NAV_LINKS: NavLink[] = [
-  { href: "/account", label: "لوحة التحكم", exact: true },
-  { href: "/account/orders", label: "طلباتي" },
-  { href: "/account/profile", label: "الملف الشخصي" },
-  { href: "/account/addresses", label: "العناوين" },
-];
 
 function isNavActive(pathname: string, href: string, exact?: boolean): boolean {
   if (exact) return pathname === href;
@@ -20,10 +14,17 @@ function isNavActive(pathname: string, href: string, exact?: boolean): boolean {
 
 export function AccountNav({ admin }: { admin: boolean }) {
   const pathname = usePathname();
+  const { messages } = useI18n();
+  const navLinks: NavLink[] = [
+    { href: "/account", label: messages.account.dashboard, exact: true },
+    { href: "/account/orders", label: messages.nav.orders },
+    { href: "/account/profile", label: messages.nav.profile },
+    { href: "/account/addresses", label: messages.nav.addresses },
+  ];
 
   return (
     <>
-      {NAV_LINKS.map(({ href, label, exact }) => {
+      {navLinks.map(({ href, label, exact }) => {
         const active = isNavActive(pathname, href, exact);
         return (
           <Link
@@ -46,7 +47,7 @@ export function AccountNav({ admin }: { admin: boolean }) {
           href="/admin"
           className="rounded-[4px] px-1 py-0.5 text-graphite hover:text-carbon-ink focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-carbon-ink"
         >
-          لوحة الإدارة
+          {messages.nav.admin}
         </Link>
       ) : null}
     </>

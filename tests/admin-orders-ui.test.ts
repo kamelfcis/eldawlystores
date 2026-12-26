@@ -16,22 +16,22 @@ const publicPolicy = readFileSync("supabase/migrations/20261008071216_settings_s
 
 describe("admin orders list markup", () => {
   it("has a desktop header aligned with the order columns", () => {
-    expect(ordersList).toContain("رقم الطلب");
-    expect(ordersList).toContain("العميل");
-    expect(ordersList).toContain("الهاتف");
-    expect(ordersList).toContain("الإجمالي");
-    expect(ordersList).toContain("التاريخ");
-    expect(ordersList).toContain("الحالة");
+    expect(ordersList).toContain("messages.admin.orderNumber");
+    expect(ordersList).toContain("messages.admin.customer");
+    expect(ordersList).toContain("messages.admin.phone");
+    expect(ordersList).toContain("messages.admin.total");
+    expect(ordersList).toContain("messages.admin.date");
+    expect(ordersList).toContain("messages.admin.status");
     expect(ordersList).toContain("lg:grid-cols-[1.1fr_1fr_1fr_1fr_1.2fr_1.4fr]");
     expect(ordersList).toContain("href={`/admin/orders/${order.id}`}");
     expect(ordersList).toContain('dir="ltr"');
-    expect(ordersList).toContain("formatMoney(order.totalPiasters)");
+    expect(ordersList).toContain("formatMoney(order.totalPiasters, locale)");
     expect(ordersList).toContain("AdminEmpty");
     expect(ordersList).toContain("AdminError");
     expect(ordersList).toContain('variant="outline"');
     expect(ordersList).toContain("adminFilterChipClass");
     expect(adminUi).toContain("min-h-10");
-    expect(ordersList).toContain("الكل");
+    expect(ordersList).toContain("messages.common.all");
   });
 
   it("scan queue: start-edge accents, terminal form hidden, contact links, count meta", () => {
@@ -39,8 +39,8 @@ describe("admin orders list markup", () => {
     expect(ordersList).toContain("customerTelHref");
     expect(ordersList).toContain("customerWhatsAppHref");
     expect(ordersList).toContain("MessageCircle");
-    expect(ordersList).toContain('toLocaleString("ar-EG")');
-    expect(ordersList).toContain("طلب");
+    expect(ordersList).toContain("toLocaleString(countLocale)");
+    expect(ordersList).toContain("messages.admin.orderCount");
     expect(ordersList).toContain("terminalStatuses");
     expect(ordersList).toContain("!terminal");
     expect(ordersList).toContain("flex flex-wrap items-center gap-2");
@@ -51,25 +51,25 @@ describe("admin orders list markup", () => {
 
 describe("admin order detail markup", () => {
   it("keeps a two-column desktop layout with item columns and a back link", () => {
-    expect(orderDetail).toContain("العودة إلى الطلبات");
+    expect(orderDetail).toContain("messages.admin.backToOrders");
     expect(orderDetail).toContain('href="/admin/orders"');
-    expect(orderDetail).toContain("المنتج");
+    expect(orderDetail).toContain("messages.admin.product");
     expect(orderDetail).toContain("SKU");
-    expect(orderDetail).toContain("الكمية");
-    expect(orderDetail).toContain("سعر الوحدة");
-    expect(orderDetail).toContain("الإجمالي");
-    expect(orderDetail).toContain("formatMoney(lineTotal)");
+    expect(orderDetail).toContain("messages.admin.quantity");
+    expect(orderDetail).toContain("messages.admin.unitPrice");
+    expect(orderDetail).toContain("messages.admin.total");
+    expect(orderDetail).toContain("formatMoney(lineTotal, locale)");
     expect(orderDetail).toContain('dir="ltr"');
     expect(orderDetail).toContain("lg:grid-cols-[1.4fr_1fr]");
     expect(orderDetail).toContain("OrderStatusForm");
-    expect(orderDetail).toContain("فرعي");
-    expect(orderDetail).toContain("شحن");
-    expect(orderDetail).toContain("خصم");
+    expect(orderDetail).toContain("messages.admin.subtotal");
+    expect(orderDetail).toContain("messages.admin.shipping");
+    expect(orderDetail).toContain("messages.admin.discount");
     expect(orderDetail).toContain("customerTelHref");
     expect(orderDetail).toContain("customerWhatsAppHref");
     expect(customerContact).toContain("tel:");
     expect(customerContact).toContain("wa.me");
-    expect(orderDetail).toContain("سجل الحالة");
+    expect(orderDetail).toContain("messages.admin.statusHistory");
     expect(orderDetail).toContain("border-s border-mist");
     expect(orderDetail).not.toContain("بيانات الطلب");
   });
@@ -87,14 +87,14 @@ describe("order status form", () => {
     expect(statusForm).not.toContain("h-8");
     expect(statusForm).not.toContain("FormNote");
     expect(statusForm).toContain("useFormToast");
-    expect(statusForm).toContain("تم تحديث حالة الطلب");
+    expect(statusForm).toContain("messages.admin.statusUpdated");
   });
 
   it("restricts options to exported transitions and disables unchanged or terminal saves", () => {
     expect(statusForm).toContain("allowedOrderStatuses");
     expect(statusForm).toContain("allowedStatuses");
     expect(statusForm).not.toContain("Object.keys(statusLabels)");
-    expect(statusForm).toContain("لا يمكن تغيير الحالة");
+    expect(statusForm).toContain("messages.admin.cannotChangeStatus");
     expect(statusForm).toContain("terminal || unchanged");
     expect(ordersList).toContain("allowedOrderStatuses(order.status)");
   });
@@ -127,14 +127,14 @@ describe("customerWhatsAppHref", () => {
 
 describe("admin notification settings privacy", () => {
   it("keeps the inboxes section on settings and off the storefront reader", () => {
-    expect(settingsPage).toContain("إيميلات إشعارات الطلبات");
+    expect(settingsPage).toContain("messages.admin.orderEmails");
     expect(settingsPage).toContain("?tab=");
-    expect(settingsForms).toContain("لن يُرسل إشعار أدمن حتى تضيف عنواناً.");
+    expect(settingsForms).toContain("messages.admin.enabledReceives");
     expect(settingsForms).toContain('role="switch"');
-    expect(settingsForms).toContain("تفعيل");
-    expect(settingsForms).toContain("إيقاف");
-    expect(settingsForms).toContain("تأكيد الحذف");
-    expect(settingsForms).toContain("إلغاء");
+    expect(settingsForms).toContain("messages.admin.enableSending");
+    expect(settingsForms).toContain("messages.admin.stopSending");
+    expect(settingsForms).toContain("messages.admin.confirmDelete");
+    expect(settingsForms).toContain("messages.common.cancel");
     expect(settingsForms).not.toContain("window.confirm");
     expect(settingsForms).not.toContain("alert(");
     expect(storeSettings).not.toContain("admin_notification_emails");
@@ -147,10 +147,10 @@ describe("admin notification settings privacy", () => {
 
 describe("admin shipping filters markup", () => {
   it("keeps count, clear, range-only fields, and AdminList headers", () => {
-    expect(settingsForms).toContain("محافظة من أصل");
-    expect(settingsForms).toContain("مسح التصفية");
-    expect(settingsForms).toContain("لا توجد محافظات مطابقة.");
-    expect(settingsForms).toContain('columns={["المحافظة", "الرسوم", "حفظ"]}');
+    expect(settingsForms).toContain("messages.admin.governorateCount");
+    expect(settingsForms).toContain("messages.admin.clearFilters");
+    expect(settingsForms).toContain("messages.admin.noMatchingGovernorates");
+    expect(settingsForms).toContain("columns={[messages.admin.governorate, messages.admin.fees, messages.admin.save]}");
     expect(settingsForms).toContain('band === "range"');
     expect(settingsForms).toContain("filterShippingRates");
     expect(settingsPage).toContain("?tab=");

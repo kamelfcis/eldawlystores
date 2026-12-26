@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { checkoutSchema } from "@/lib/checkout/schema";
 import { processCheckout } from "@/lib/checkout";
 import { getCheckoutSessionUserId } from "@/lib/checkout/session-user";
+import { localeFromCookieHeader, localizeCheckoutError } from "@/lib/i18n/errors";
+import { getMessages } from "@/lib/i18n/messages";
 
 const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
 const RATE_LIMIT = 5;
@@ -20,9 +22,11 @@ function checkRateLimit(ip: string): boolean {
 }
 
 export async function POST(request: NextRequest) {
+  const locale = localeFromCookieHeader(request.headers.get("cookie"));
+  const copy = getMessages(locale);
   const ip = request.headers.get("x-forwarded-for") ?? "unknown";
   if (!checkRateLimit(ip)) {
-    return NextResponse.json({ error: "طلبات كثيرة — حاول لاحقاً" }, { status: 429 });
+    return NextResponse.json({ error: copy.checkout.tooMany }, { status: 429 });
   }
 
   try {
@@ -30,15 +34,15 @@ export async function POST(request: NextRequest) {
     const parsed = checkoutSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: parsed.error.errors[0]?.message ?? "بيانات غير صالحة" },
+        { error: localizeCheckoutError(parsed.error.errors[0]?.message ?? copy.checkout.invalid, locale) },
         { status: 400 }
       );
     }
 
-    const userId = await getCheckoutSessionUserId();
+    const userId = await getCheckoutSessionUserId(request);
     const result = await processCheckout(parsed.data, userId);
     if (!result.success) {
-      return NextResponse.json({ error: result.error }, { status: 400 });
+      return NextResponse.json({ error: localizeCheckoutError(result.error ?? copy.checkout.invalid, locale) }, { status: 400 });
     }
 
     return NextResponse.json({
@@ -47,6 +51,6 @@ export async function POST(request: NextRequest) {
       accessToken: result.accessToken,
     });
   } catch {
-    return NextResponse.json({ error: "حدث خطأ في الخادم" }, { status: 500 });
+    return NextResponse.json({ error: copy.checkout.serverError }, { status: 500 });
   }
 }

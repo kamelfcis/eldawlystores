@@ -9,6 +9,8 @@ import { getGovernorates } from "@/lib/promotions";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { Database } from "@/lib/types/database";
+import { useI18n } from "@/components/i18n/locale-provider";
+import { governorateLabel } from "@/lib/i18n/governorates";
 
 type AddressRow = Database["public"]["Tables"]["addresses"]["Row"];
 
@@ -36,21 +38,18 @@ const EMPTY_DRAFT: AddressDraft = {
   isDefault: false,
 };
 
-const FIELD_LABELS: { key: keyof Omit<AddressDraft, "isDefault">; message: string }[] = [
-  { key: "label", message: "التسمية مطلوبة" },
-  { key: "governorate", message: "المحافظة مطلوبة" },
-  { key: "city", message: "المدينة مطلوبة" },
-  { key: "area", message: "المنطقة مطلوبة" },
-  { key: "street", message: "الشارع مطلوب" },
-  { key: "building", message: "المبنى مطلوب" },
-  { key: "floor", message: "الدور مطلوب" },
-  { key: "phone", message: "رقم الهاتف مطلوب" },
-];
-
-const SAVE_ERROR = "تعذر حفظ البيانات";
-
-function fieldErrors(draft: AddressDraft): string[] {
-  return FIELD_LABELS.filter(({ key }) => !draft[key].trim()).map(({ message }) => message);
+function fieldErrors(draft: AddressDraft, messages: ReturnType<typeof useI18n>["messages"]): string[] {
+  const labels: { key: keyof Omit<AddressDraft, "isDefault">; message: string }[] = [
+    { key: "label", message: messages.account.addressLabelRequired },
+    { key: "governorate", message: messages.account.governorateRequired },
+    { key: "city", message: messages.account.cityRequired },
+    { key: "area", message: messages.account.areaRequired },
+    { key: "street", message: messages.account.streetRequired },
+    { key: "building", message: messages.account.buildingRequired },
+    { key: "floor", message: messages.account.floorRequired },
+    { key: "phone", message: messages.account.phoneRequired },
+  ];
+  return labels.filter(({ key }) => !draft[key].trim()).map(({ message }) => message);
 }
 
 function draftFromAddress(address: AddressRow): AddressDraft {
@@ -68,6 +67,7 @@ function draftFromAddress(address: AddressRow): AddressDraft {
 }
 
 export default function AddressesPage() {
+  const { locale, messages, t } = useI18n();
   const [governorates, setGovernorates] = useState<string[]>(() => (isSupabaseConfigured() ? [] : getGovernorates()));
   const [userId, setUserId] = useState<string | null>(null);
   const [addresses, setAddresses] = useState<AddressRow[]>([]);
@@ -107,7 +107,7 @@ export default function AddressesPage() {
         setUserId(id);
         if (id) await loadAddresses(id);
       } catch {
-        if (!cancelled) setFormError("تعذر تحميل العناوين");
+        if (!cancelled) setFormError(messages.account.loadAddressesFailed);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -116,7 +116,7 @@ export default function AddressesPage() {
     return () => {
       cancelled = true;
     };
-  }, [loadAddresses]);
+  }, [loadAddresses, messages.account.loadAddressesFailed]);
 
   function openAdd() {
     setEditingId(null);
@@ -156,17 +156,17 @@ export default function AddressesPage() {
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
-    const errors = fieldErrors(draft);
+    const errors = fieldErrors(draft, messages);
     setFieldErrorList(errors);
     setFormError("");
     if (errors.length > 0 || !userId) {
-      if (!userId) setFormError(SAVE_ERROR);
+      if (!userId) setFormError(messages.account.saveFailed);
       return;
     }
 
     const editing = addresses.find((row) => row.id === editingId);
     if (editing?.is_default && !draft.isDefault && addresses.length > 1) {
-      setFormError("يجب أن يبقى عنوان افتراضي واحد");
+      setFormError(messages.account.defaultAddressRequired);
       return;
     }
 
@@ -200,9 +200,9 @@ export default function AddressesPage() {
 
       await loadAddresses(userId);
       closeForm();
-      notify.success("تم حفظ العنوان");
+      notify.success(messages.account.addressSaved);
     } catch {
-      setFormError(SAVE_ERROR);
+      setFormError(messages.account.saveFailed);
     } finally {
       setSaving(false);
     }
@@ -229,9 +229,9 @@ export default function AddressesPage() {
 
       await loadAddresses(userId);
       if (editingId === address.id) closeForm();
-      notify.success("تم حذف العنوان");
+      notify.success(messages.account.addressDeleted);
     } catch {
-      setFormError(SAVE_ERROR);
+      setFormError(messages.account.saveFailed);
     }
   }
 
@@ -248,9 +248,9 @@ export default function AddressesPage() {
         .eq("user_id", userId);
       if (error) throw new Error("default");
       await loadAddresses(userId);
-      notify.success("تم تعيين العنوان الافتراضي");
+      notify.success(messages.account.defaultAddressSet);
     } catch {
-      setFormError(SAVE_ERROR);
+      setFormError(messages.account.saveFailed);
     }
   }
 
@@ -261,9 +261,9 @@ export default function AddressesPage() {
   return (
     <div className="max-w-lg space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">العناوين</h1>
+        <h1 className="text-2xl font-bold">{messages.account.addressesTitle}</h1>
         <Button size="sm" onClick={() => (showForm ? closeForm() : openAdd())} disabled={!userId && !loading}>
-          {showForm ? "إلغاء" : "إضافة عنوان"}
+          {showForm ? messages.common.cancel : messages.account.addAddress}
         </Button>
       </div>
 
@@ -272,27 +272,27 @@ export default function AddressesPage() {
       {showForm && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">{editingId ? "تعديل العنوان" : "عنوان جديد"}</CardTitle>
+            <CardTitle className="text-base">{editingId ? messages.account.editAddress : messages.account.newAddress}</CardTitle>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSave} className="space-y-3">
-              <Input placeholder="تسمية (المنزل، العمل)" value={draft.label} onChange={(e) => updateDraft("label", e.target.value)} />
+              <Input placeholder={messages.account.labelPlaceholder} value={draft.label} onChange={(e) => updateDraft("label", e.target.value)} />
               <select
                 value={draft.governorate}
                 onChange={(e) => updateDraft("governorate", e.target.value)}
                 className="flex h-10 w-full rounded-[4px] border border-mist bg-paper-white px-3 text-sm"
               >
-                <option value="">المحافظة</option>
-                {governorateOptions.map((g) => <option key={g} value={g}>{g}</option>)}
+                <option value="">{messages.account.governorate}</option>
+                {governorateOptions.map((g) => <option key={g} value={g}>{governorateLabel(g, locale)}</option>)}
               </select>
-              <Input placeholder="المدينة" value={draft.city} onChange={(e) => updateDraft("city", e.target.value)} />
-              <Input placeholder="المنطقة" value={draft.area} onChange={(e) => updateDraft("area", e.target.value)} />
-              <Input placeholder="الشارع" value={draft.street} onChange={(e) => updateDraft("street", e.target.value)} />
+              <Input placeholder={messages.account.city} value={draft.city} onChange={(e) => updateDraft("city", e.target.value)} />
+              <Input placeholder={messages.account.area} value={draft.area} onChange={(e) => updateDraft("area", e.target.value)} />
+              <Input placeholder={messages.account.street} value={draft.street} onChange={(e) => updateDraft("street", e.target.value)} />
               <div className="grid grid-cols-2 gap-3">
-                <Input placeholder="المبنى" value={draft.building} onChange={(e) => updateDraft("building", e.target.value)} />
-                <Input placeholder="الدور" value={draft.floor} onChange={(e) => updateDraft("floor", e.target.value)} />
+                <Input placeholder={messages.account.building} value={draft.building} onChange={(e) => updateDraft("building", e.target.value)} />
+                <Input placeholder={messages.account.floor} value={draft.floor} onChange={(e) => updateDraft("floor", e.target.value)} />
               </div>
-              <Input placeholder="رقم الهاتف" value={draft.phone} onChange={(e) => updateDraft("phone", e.target.value)} />
+              <Input placeholder={messages.account.phone} value={draft.phone} onChange={(e) => updateDraft("phone", e.target.value)} />
               <label className="flex items-center gap-2 text-sm">
                 <input
                   type="checkbox"
@@ -300,7 +300,7 @@ export default function AddressesPage() {
                   disabled={addresses.length === 0 || (editingId != null && addresses.length === 1)}
                   onChange={(e) => updateDraft("isDefault", e.target.checked)}
                 />
-                عنوان افتراضي
+                {messages.account.defaultAddress}
               </label>
               {fieldErrorList.length > 0 && (
                 <ul className="text-ember-red text-sm space-y-1">
@@ -308,42 +308,51 @@ export default function AddressesPage() {
                 </ul>
               )}
               {formError && <p className="text-ember-red text-sm">{formError}</p>}
-              <Button type="submit" disabled={saving}>{saving ? "جاري الحفظ..." : "حفظ العنوان"}</Button>
+              <Button type="submit" disabled={saving}>{saving ? messages.account.saving : messages.account.saveAddress}</Button>
             </form>
           </CardContent>
         </Card>
       )}
 
-      {loading && <p className="text-graphite text-sm">جاري تحميل العناوين...</p>}
+      {loading && <p className="text-graphite text-sm">{messages.account.loadingAddresses}</p>}
 
       {!loading && !userId && (
-        <p className="text-graphite text-sm">سجّل الدخول لإدارة عناوينك</p>
+        <p className="text-graphite text-sm">{messages.account.loginToManageAddresses}</p>
       )}
 
       {!loading && userId && addresses.length === 0 && !showForm && (
-        <p className="text-graphite text-sm">لا توجد عناوين محفوظة</p>
+        <p className="text-graphite text-sm">{messages.account.noAddresses}</p>
       )}
 
       {addresses.map((addr) => (
         <Card key={addr.id}>
           <CardContent className="pt-4 space-y-2">
             <p className="font-medium">
-              {addr.label} {addr.is_default && <span className="text-xs text-graphite">(افتراضي)</span>}
+              {addr.label} {addr.is_default && <span className="text-xs text-graphite">{messages.account.defaultBadge}</span>}
             </p>
             <p className="text-sm text-graphite">
-              {addr.street}، {addr.area}، {addr.city}، {addr.governorate}
+              {t(messages.account.addressSummary, {
+                street: addr.street,
+                area: addr.area,
+                city: addr.city,
+                governorate: governorateLabel(addr.governorate, locale),
+              })}
             </p>
             <p className="text-sm text-graphite">
-              مبنى {addr.building}، دور {addr.floor} — {addr.phone}
+              {t(messages.account.buildingFloorPhone, {
+                building: addr.building ?? "",
+                floor: addr.floor ?? "",
+                phone: addr.phone,
+              })}
             </p>
             <div className="flex flex-wrap gap-2">
-              <Button type="button" size="sm" variant="outline" onClick={() => openEdit(addr)}>تعديل</Button>
+              <Button type="button" size="sm" variant="outline" onClick={() => openEdit(addr)}>{messages.account.edit}</Button>
               {!addr.is_default && (
                 <Button type="button" size="sm" variant="outline" onClick={() => handleSetDefault(addr)}>
-                  تعيين كافتراضي
+                  {messages.account.setDefault}
                 </Button>
               )}
-              <Button type="button" size="sm" variant="ghost" onClick={() => handleDelete(addr)}>حذف</Button>
+              <Button type="button" size="sm" variant="ghost" onClick={() => handleDelete(addr)}>{messages.account.delete}</Button>
             </div>
           </CardContent>
         </Card>

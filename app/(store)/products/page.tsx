@@ -3,6 +3,7 @@ import { poundsToPiasters } from "@/lib/money";
 import { ProductGrid } from "@/components/product/product-grid";
 import { CategoryRail } from "@/components/home/category-rail";
 import { ProductFilters } from "@/components/product/product-filters";
+import { getI18n } from "@/lib/i18n/server";
 
 interface ProductsPageProps {
   searchParams: Promise<{
@@ -19,7 +20,10 @@ interface ProductsPageProps {
 const SORTS = ["price_asc", "price_desc", "newest", "rating"] as const;
 type Sort = (typeof SORTS)[number];
 
-export const metadata = { title: "كل المنتجات" };
+export async function generateMetadata() {
+  const { messages } = await getI18n();
+  return { title: messages.product.allProducts };
+}
 
 function parseSort(value?: string): Sort | undefined {
   if (value && (SORTS as readonly string[]).includes(value)) return value as Sort;
@@ -34,7 +38,7 @@ function poundsParamToPiasters(value?: string): number | undefined {
 }
 
 export default async function ProductsPage({ searchParams }: ProductsPageProps) {
-  const params = await searchParams;
+  const [{ messages }, params] = await Promise.all([getI18n(), searchParams]);
   const page = Number(params.page) || 1;
   const sort = parseSort(params.sort);
 
@@ -66,9 +70,9 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">كل المنتجات</h1>
-      <section aria-label="تسوق حسب القسم">
-        <h2 className="mb-2 text-[16px] font-bold tracking-[0.038em] text-retail-ink">تسوق حسب القسم</h2>
+      <h1 className="text-2xl font-bold">{messages.product.allProducts}</h1>
+      <section aria-label={messages.home.shopByCategory}>
+        <h2 className="mb-2 text-[16px] font-bold tracking-[0.038em] text-retail-ink">{messages.home.shopByCategory}</h2>
         <CategoryRail categories={categories} showAll />
       </section>
       <ProductFilters

@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { AdminNav } from "@/components/admin/admin-nav";
+import { LanguageSwitcher } from "@/components/i18n/language-switcher";
+import { useI18n } from "@/components/i18n/locale-provider";
 import { logout } from "@/lib/auth/actions";
 
 type AdminShellProps = {
@@ -15,10 +17,13 @@ type AdminShellProps = {
 export function AdminShell({ name, children }: AdminShellProps) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
+  const { messages } = useI18n();
+  const [menuPath, setMenuPath] = useState(pathname);
 
-  useEffect(() => {
+  if (menuPath !== pathname) {
+    setMenuPath(pathname);
     setOpen(false);
-  }, [pathname]);
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -37,7 +42,7 @@ export function AdminShell({ name, children }: AdminShellProps) {
   return (
     <div data-admin-shell className="min-h-screen overflow-x-hidden bg-fog text-carbon-ink">
       <div className="flex min-h-screen">
-        <aside className="sticky top-0 hidden h-screen w-[240px] shrink-0 flex-col border-l border-mist bg-paper-white md:flex">
+        <aside className="sticky top-0 hidden h-screen w-[240px] shrink-0 flex-col border-e border-mist bg-paper-white md:flex">
           <Link href="/admin" className="px-5 py-5 text-[16px] font-bold tracking-[0.057em] text-carbon-ink">
             Doly
           </Link>
@@ -51,25 +56,26 @@ export function AdminShell({ name, children }: AdminShellProps) {
                 type="button"
                 className="inline-flex size-10 shrink-0 items-center justify-center rounded-[4px] text-carbon-ink hover:bg-fog focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-carbon-ink md:hidden"
                 onClick={() => setOpen(true)}
-                aria-label="فتح القائمة"
+                aria-label={messages.admin.openMenu}
               >
                 <Menu className="size-5" aria-hidden="true" />
               </button>
               <p className="truncate text-[14px] text-carbon-ink">{name}</p>
             </div>
             <div className="flex shrink-0 items-center gap-2 text-[14px] font-bold tracking-[0.038em]">
+              <LanguageSwitcher compact />
               <Link
                 href="/"
                 className="inline-flex h-10 items-center rounded-[4px] border border-carbon-ink px-3 text-carbon-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-carbon-ink"
               >
-                المتجر
+                {messages.admin.store}
               </Link>
               <form action={logout}>
                 <button
                   type="submit"
                   className="inline-flex h-10 items-center rounded-[4px] px-3 text-graphite hover:bg-fog hover:text-carbon-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-carbon-ink"
                 >
-                  خروج
+                  {messages.admin.logout}
                 </button>
               </form>
             </div>
@@ -83,14 +89,14 @@ export function AdminShell({ name, children }: AdminShellProps) {
           <button
             type="button"
             className="fixed inset-0 z-40 bg-black/40"
-            aria-label="إغلاق القائمة"
+            aria-label={messages.admin.closeMenu}
             onClick={() => setOpen(false)}
           />
           <aside
-            className="fixed inset-y-0 start-0 z-50 flex w-[min(240px,100vw)] flex-col border-l border-mist bg-paper-white"
+            className="fixed inset-y-0 start-0 z-50 flex w-[min(240px,100vw)] flex-col border-e border-mist bg-paper-white"
             role="dialog"
             aria-modal="true"
-            aria-label="قائمة الإدارة"
+            aria-label={messages.admin.adminMenu}
           >
             <div className="flex items-center justify-between gap-2 px-5 py-5">
               <Link href="/admin" className="text-[16px] font-bold tracking-[0.057em] text-carbon-ink">
@@ -100,7 +106,7 @@ export function AdminShell({ name, children }: AdminShellProps) {
                 type="button"
                 className="inline-flex size-10 items-center justify-center rounded-[4px] text-carbon-ink hover:bg-fog focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-carbon-ink"
                 onClick={() => setOpen(false)}
-                aria-label="إغلاق القائمة"
+                aria-label={messages.admin.closeMenu}
               >
                 <X className="size-5" aria-hidden="true" />
               </button>

@@ -4,11 +4,14 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
-  useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
+import {
+  EMPTY_IDS,
+  createLocalStorageSubscription,
+} from "@/lib/storage/local-storage-subscription";
 
 export const MAX_COMPARE = 3;
 const STORAGE_KEY = "doly-compare-ids";
@@ -31,66 +34,51 @@ function normalizeIds(ids: string[]): string[] {
   return [...new Set(ids.filter((id) => typeof id === "string" && id.length > 0))].slice(0, MAX_COMPARE);
 }
 
-function readStoredIds(): string[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return [];
-    return normalizeIds(parsed.filter((id): id is string => typeof id === "string"));
-  } catch {
-    return [];
-  }
-}
+const compareStore = createLocalStorageSubscription(STORAGE_KEY);
 
 function writeStoredIds(ids: string[]) {
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(normalizeIds(ids)));
+  compareStore.notify();
+}
+
+function useCompareStoredIds(): string[] {
+  const raw = useSyncExternalStore(
+    compareStore.subscribe,
+    compareStore.getSnapshot,
+    compareStore.getServerSnapshot
+  );
+  return normalizeIds(raw);
 }
 
 export function CompareProvider({ children }: { children: ReactNode }) {
-  const [ids, setIdsState] = useState<string[]>([]);
-  const [ready, setReady] = useState(false);
-
-  useEffect(() => {
-    setIdsState(readStoredIds());
-    setReady(true);
-  }, []);
+  const storedIds = useCompareStoredIds();
+  const ready = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
+  const ids = ready ? storedIds : EMPTY_IDS;
 
   const setIds = useCallback((next: string[]) => {
-    const normalized = normalizeIds(next);
-    setIdsState(normalized);
-    writeStoredIds(normalized);
+    writeStoredIds(next);
   }, []);
 
-  const add = useCallback((productId: string): CompareAddResult => {
-    let result: CompareAddResult = "added";
-    setIdsState((current) => {
-      if (current.includes(productId)) {
-        result = "exists";
-        return current;
-      }
-      if (current.length >= MAX_COMPARE) {
-        result = "limit";
-        return current;
-      }
-      const next = [...current, productId];
-      writeStoredIds(next);
-      return next;
-    });
-    return result;
-  }, []);
+  const add = useCallback(
+    (productId: string): CompareAddResult => {
+      const current = normalizeIds(compareStore.getSnapshot());
+      if (current.includes(productId)) return "exists";
+      if (current.length >= MAX_COMPARE) return "limit";
+      writeStoredIds([...current, productId]);
+      return "added";
+    },
+    []
+  );
 
   const remove = useCallback((productId: string) => {
-    setIdsState((current) => {
-      const next = current.filter((id) => id !== productId);
-      writeStoredIds(next);
-      return next;
-    });
+    writeStoredIds(compareStore.getSnapshot().filter((id) => id !== productId));
   }, []);
 
   const clear = useCallback(() => {
-    setIdsState([]);
     writeStoredIds([]);
   }, []);
 
@@ -98,7 +86,7 @@ export function CompareProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<CompareContextValue>(
     () => ({
-      ids: ready ? ids : [],
+      ids,
       ready,
       has,
       add,

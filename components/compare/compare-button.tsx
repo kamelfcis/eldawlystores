@@ -4,6 +4,7 @@ import { GitCompare } from "lucide-react";
 import { useCompare } from "@/components/compare/compare-provider";
 import { notify } from "@/lib/feedback/notify";
 import { cn } from "@/lib/utils/cn";
+import { useI18n } from "@/components/i18n/locale-provider";
 
 export function CompareButton({
   productId,
@@ -15,12 +16,13 @@ export function CompareButton({
   showLabel?: boolean;
 }) {
   const { has, add, remove } = useCompare();
+  const { messages } = useI18n();
   const active = has(productId);
 
   return (
     <button
       type="button"
-      aria-label={active ? "إزالة من المقارنة" : "أضف للمقارنة"}
+      aria-label={active ? messages.product.compareRemove : messages.product.compareAdd}
       aria-pressed={active}
       className={cn(
         "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[4px] border border-retail-line bg-paper-white text-retail-ink transition-opacity hover:opacity-80 focus-visible:outline focus-visible:outline-1 focus-visible:outline-retail-ink",
@@ -37,14 +39,14 @@ export function CompareButton({
         }
         const result = add(productId);
         if (result === "limit") {
-          notify.warning("يمكنك مقارنة 3 منتجات كحد أقصى");
+          notify.warning(messages.product.compareLimit);
           return;
         }
-        notify.success("أُضيف للمقارنة");
+        notify.success(messages.product.compareAdded);
       }}
     >
       <GitCompare className="h-4 w-4" strokeWidth={1.5} aria-hidden />
-      {showLabel ? <span>قارن</span> : null}
+      {showLabel ? <span>{messages.product.compare}</span> : null}
     </button>
   );
 }

@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { STORE_PUBLIC_CACHE_TAG } from "@/lib/cache/public";
 import { redirect } from "next/navigation";
 import { arabicDbError } from "@/lib/admin/errors";
 import {
@@ -72,6 +73,7 @@ function dbMessage(error: { code?: string; message?: string } | null | undefined
 }
 
 function revalidateCatalog() {
+  updateTag(STORE_PUBLIC_CACHE_TAG);
   revalidatePath("/", "layout");
   revalidatePath("/products");
   revalidatePath("/admin");
@@ -86,6 +88,7 @@ function revalidateCatalog() {
 }
 
 function revalidateStorefront() {
+  updateTag(STORE_PUBLIC_CACHE_TAG);
   revalidatePath("/", "layout");
   revalidatePath("/admin/homepage");
 }
@@ -143,6 +146,7 @@ async function replaceGallery(
   supabase: Awaited<ReturnType<typeof adminClient>>,
   productId: string,
   nameAr: string,
+  nameEn: string,
   images: GalleryImage[]
 ): Promise<string | null> {
   const { data: existing, error: readError } = await supabase.from("product_images").select("id").eq("product_id", productId);
@@ -156,7 +160,7 @@ async function replaceGallery(
   }
 
   for (const image of images) {
-    const payload = { url: image.url, alt_text: nameAr, sort_order: image.sortOrder };
+    const payload = { url: image.url, alt_text: nameAr, alt_text_en: nameEn, sort_order: image.sortOrder };
     if (image.id) {
       const { error } = await supabase.from("product_images").update(payload).eq("id", image.id).eq("product_id", productId);
       if (error) return dbMessage(error);
@@ -175,8 +179,10 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
   const variantId = readString(formData, "variantId");
   const view = readString(formData, "view") === "table" ? "table" : "cards";
   const nameAr = readString(formData, "name_ar");
+  const nameEn = readString(formData, "name_en");
   const slug = readString(formData, "slug").toLowerCase();
   const description = readString(formData, "description_ar");
+  const descriptionEn = readString(formData, "description_en");
   const categoryId = readString(formData, "category_id");
   const brandId = readString(formData, "brand_id");
   const status = readString(formData, "status");
@@ -188,7 +194,8 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
   const gallery = readGallery(formData);
   const document = parseSpecsFromFormData(formData);
 
-  if (nameAr.length < 2) return { error: "اسم المنتج مطلوب", saved: false, notice: null };
+  if (nameAr.length < 2) return { error: "اسم المنتج بالعربية مطلوب", saved: false, notice: null };
+  if (nameEn.length < 2) return { error: "اسم المنتج بالإنجليزية مطلوب", saved: false, notice: null };
   if (!isSlug(slug)) return { error: "الرابط يجب أن يكون بالإنجليزية وشرطات فقط", saved: false, notice: null };
   if (!categoryId) return { error: "اختر فئة", saved: false, notice: null };
   if (!isProductStatus(status)) return { error: "حالة المنتج غير صالحة", saved: false, notice: null };
@@ -200,8 +207,10 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
 
   const productPayload = {
     name_ar: nameAr,
+    name_en: nameEn,
     slug,
     description_ar: description || null,
+    description_en: descriptionEn || null,
     category_id: categoryId,
     brand_id: brandId || null,
     status,
@@ -246,7 +255,7 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
     }
   }
 
-  const imageError = await replaceGallery(supabase, savedProductId, nameAr, gallery.images);
+  const imageError = await replaceGallery(supabase, savedProductId, nameAr, nameEn, gallery.images);
   if (imageError) return { error: imageError, saved: false, notice: null };
 
   revalidateCatalog();
@@ -310,15 +319,18 @@ export async function deleteProduct(_prev: FormState, formData: FormData): Promi
 
 function readCategory(formData: FormData):
   | { ok: false; error: string }
-  | { ok: true; nameAr: string; slug: string; description: string; sortOrder: number } {
+  | { ok: true; nameAr: string; nameEn: string; slug: string; description: string; descriptionEn: string; sortOrder: number } {
   const nameAr = readString(formData, "name_ar");
+  const nameEn = readString(formData, "name_en");
   const slug = readString(formData, "slug").toLowerCase();
   const description = readString(formData, "description_ar");
+  const descriptionEn = readString(formData, "description_en");
   const sortOrder = readInt(readString(formData, "sort_order") || "0");
-  if (nameAr.length < 2) return { ok: false, error: "اسم الفئة مطلوب" };
+  if (nameAr.length < 2) return { ok: false, error: "اسم الفئة بالعربية مطلوب" };
+  if (nameEn.length < 2) return { ok: false, error: "اسم الفئة بالإنجليزية مطلوب" };
   if (!isSlug(slug)) return { ok: false, error: "الرابط يجب أن يكون بالإنجليزية وشرطات فقط" };
   if (sortOrder == null) return { ok: false, error: "الترتيب غير صالح" };
-  return { ok: true, nameAr, slug, description, sortOrder };
+  return { ok: true, nameAr, nameEn, slug, description, descriptionEn, sortOrder };
 }
 
 export async function saveCategory(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -332,8 +344,10 @@ export async function saveCategory(_prev: FormState, formData: FormData): Promis
 
   const payload = {
     name_ar: fields.nameAr,
+    name_en: fields.nameEn,
     slug: fields.slug,
     description_ar: fields.description || null,
+    description_en: fields.descriptionEn || null,
     image_url: imageUrl || null,
     sort_order: fields.sortOrder,
   };
@@ -365,14 +379,16 @@ export async function deleteCategory(_prev: FormState, formData: FormData): Prom
 
 function readBrand(formData: FormData):
   | { ok: false; error: string }
-  | { ok: true; name: string; slug: string; logoUrl: string } {
+  | { ok: true; name: string; nameAr: string; slug: string; logoUrl: string } {
   const name = readString(formData, "name");
+  const nameAr = readString(formData, "name_ar");
   const slug = readString(formData, "slug").toLowerCase();
   const logoUrl = readString(formData, "logo_url");
-  if (name.length < 2) return { ok: false, error: "اسم العلامة مطلوب" };
+  if (name.length < 2) return { ok: false, error: "اسم العلامة بالإنجليزية مطلوب" };
+  if (nameAr.length < 2) return { ok: false, error: "اسم العلامة بالعربية مطلوب" };
   if (!isSlug(slug)) return { ok: false, error: "الرابط يجب أن يكون بالإنجليزية وشرطات فقط" };
   if (logoUrl.length > 2000) return { ok: false, error: "رابط الشعار طويل جداً" };
-  return { ok: true, name, slug, logoUrl };
+  return { ok: true, name, nameAr, slug, logoUrl };
 }
 
 export async function saveBrand(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -381,7 +397,7 @@ export async function saveBrand(_prev: FormState, formData: FormData): Promise<F
   const fields = readBrand(formData);
   if (!fields.ok) return { error: fields.error, saved: false, notice: null };
 
-  const payload = { name: fields.name, slug: fields.slug, logo_url: fields.logoUrl || null };
+  const payload = { name: fields.name, name_ar: fields.nameAr, slug: fields.slug, logo_url: fields.logoUrl || null };
   const { error } = id
     ? await supabase.from("brands").update(payload).eq("id", id)
     : await supabase.from("brands").insert(payload);
@@ -463,7 +479,9 @@ export async function saveBanner(_prev: FormState, formData: FormData): Promise<
   const supabase = await adminClient();
   const id = readString(formData, "id");
   const titleAr = readString(formData, "title_ar");
+  const titleEn = readString(formData, "title_en");
   const subtitleAr = readString(formData, "subtitle_ar");
+  const subtitleEn = readString(formData, "subtitle_en");
   const linkUrl = readString(formData, "link_url");
   const imageUrl = readString(formData, "image_url");
   const bannerType = readString(formData, "type");
@@ -473,7 +491,8 @@ export async function saveBanner(_prev: FormState, formData: FormData): Promise<
   if (!isBannerType(bannerType)) {
     return { error: "نوع البانر غير صالح", saved: false, notice: null };
   }
-  if (titleAr.length < 2) return { error: "عنوان البانر مطلوب", saved: false, notice: null };
+  if (titleAr.length < 2) return { error: "عنوان البانر بالعربية مطلوب", saved: false, notice: null };
+  if (titleEn.length < 2) return { error: "عنوان البانر بالإنجليزية مطلوب", saved: false, notice: null };
   if (sortOrder == null) return { error: "الترتيب غير صالح", saved: false, notice: null };
   if ((bannerType === "hero" || bannerType === "offer") && !imageUrl) {
     return { error: "صورة البانر مطلوبة", saved: false, notice: null };
@@ -482,7 +501,9 @@ export async function saveBanner(_prev: FormState, formData: FormData): Promise<
 
   const payload = {
     title_ar: titleAr,
+    title_en: titleEn,
     subtitle_ar: subtitleAr || null,
+    subtitle_en: subtitleEn || null,
     link_url: linkUrl || null,
     image_url: imageUrl || null,
     sort_order: sortOrder,
@@ -596,7 +617,7 @@ export async function saveStorefrontBranding(_prev: FormState, formData: FormDat
         .eq("key", STOREFRONT_BRANDING_KEY)
     : await supabase.from("settings").insert({ key: STOREFRONT_BRANDING_KEY, value: payload });
   if (error) return { error: dbMessage(error), saved: false, notice: null };
-  revalidatePath("/", "layout");
+  revalidateStorefront();
   revalidatePath("/admin/settings");
   return { error: null, saved: true, notice: null };
 }

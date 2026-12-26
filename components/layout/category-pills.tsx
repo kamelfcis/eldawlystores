@@ -6,6 +6,8 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { categoryAccentMark } from "@/lib/category-accent";
 import { cn } from "@/lib/utils/cn";
 import type { Category } from "@/lib/types/database";
+import { useI18n } from "@/components/i18n/locale-provider";
+import { categoryName } from "@/lib/catalog/locale";
 
 interface CategoryPillsProps {
   categories: Category[];
@@ -17,6 +19,7 @@ const pillClass =
 
 export function CategoryPills({ categories, activeSlug }: CategoryPillsProps) {
   const scrollerRef = useRef<HTMLDivElement>(null);
+  const { locale, messages } = useI18n();
 
   function scrollBy(direction: 1 | -1) {
     const el = scrollerRef.current;
@@ -38,7 +41,7 @@ export function CategoryPills({ categories, activeSlug }: CategoryPillsProps) {
               : "border border-ash-border bg-transparent text-slate"
           )}
         >
-          الكل
+          {messages.common.all}
         </Link>
         {categories.map((category, index) => (
           <Link
@@ -52,14 +55,14 @@ export function CategoryPills({ categories, activeSlug }: CategoryPillsProps) {
             )}
           >
             <span aria-hidden className={cn("me-2 size-2.5 shrink-0 rounded-full", categoryAccentMark(index))} />
-            {category.name_ar}
+            {categoryName(category, locale)}
           </Link>
         ))}
       </div>
       <div className="flex shrink-0 gap-1">
         <button
           type="button"
-          aria-label="السابق"
+          aria-label={messages.home.prevSlide}
           onClick={() => scrollBy(-1)}
           className="flex h-10 w-10 items-center justify-center rounded-[4px] border border-ash-border text-carbon-ink"
         >
@@ -67,7 +70,7 @@ export function CategoryPills({ categories, activeSlug }: CategoryPillsProps) {
         </button>
         <button
           type="button"
-          aria-label="التالي"
+          aria-label={messages.home.nextSlide}
           onClick={() => scrollBy(1)}
           className="flex h-10 w-10 items-center justify-center rounded-[4px] border border-ash-border text-carbon-ink"
         >

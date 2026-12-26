@@ -14,7 +14,7 @@ export function useCategories() {
       const supabase = createClient();
       const { data, error } = await supabase
         .from("categories")
-        .select("id, name_ar, slug, description_ar, image_url, sort_order, created_at")
+        .select("id, name_ar, name_en, slug, description_ar, description_en, image_url, sort_order, created_at")
         .order("sort_order");
       if (error) throw new Error("Failed to fetch categories");
       return data ?? [];

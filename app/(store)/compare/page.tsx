@@ -1,6 +1,11 @@
 import { CompareView } from "@/components/compare/compare-view";
 
-export const metadata = { title: "مقارنة المنتجات" };
+import { getI18n } from "@/lib/i18n/server";
+
+export async function generateMetadata() {
+  const { messages } = await getI18n();
+  return { title: messages.catalog.compare };
+}
 
 interface ComparePageProps {
   searchParams: Promise<{ ids?: string }>;

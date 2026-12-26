@@ -1,16 +1,21 @@
 import Link from "next/link";
 import { getCategories } from "@/lib/catalog";
+import { getI18n } from "@/lib/i18n/server";
+import { categoryName } from "@/lib/catalog/locale";
 
-export const metadata = { title: "الأقسام" };
+export async function generateMetadata() {
+  const { messages } = await getI18n();
+  return { title: messages.catalog.categories };
+}
 
 export default async function CategoriesPage() {
-  const categories = await getCategories();
+  const [{ locale, messages }, categories] = await Promise.all([getI18n(), getCategories()]);
 
   return (
-    <div dir="rtl" className="min-w-0">
-      <h1 className="text-[24px] font-bold text-retail-ink">الأقسام</h1>
+    <div className="min-w-0">
+      <h1 className="text-[24px] font-bold text-retail-ink">{messages.catalog.categories}</h1>
       {categories.length === 0 ? (
-        <p className="mt-6 border-t border-retail-line pt-6 text-[16px] text-retail-ink">لا توجد أقسام حالياً.</p>
+        <p className="mt-6 border-t border-retail-line pt-6 text-[16px] text-retail-ink">{messages.catalog.noCategories}</p>
       ) : (
         <ul className="mt-6 divide-y divide-retail-line border-y border-retail-line">
           {categories.map((category) => (
@@ -19,7 +24,7 @@ export default async function CategoriesPage() {
                 href={`/categories/${category.slug}`}
                 className="block py-4 text-[16px] text-retail-ink focus-visible:outline focus-visible:outline-1 focus-visible:outline-retail-ink"
               >
-                {category.name_ar}
+                {categoryName(category, locale)}
               </Link>
             </li>
           ))}

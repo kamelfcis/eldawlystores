@@ -1,8 +1,5 @@
-const INVALID_EMAIL = "البريد الإلكتروني غير صالح";
-const WEAK_PASSWORD = "كلمة المرور ضعيفة. استخدم 8 أحرف على الأقل";
-const WRONG_PASSWORD = "كلمة المرور غير صحيحة";
-const EMAIL_NOT_CONFIRMED = "أكد بريدك الإلكتروني أولاً. راجع رسالة التأكيد.";
-const GENERIC = "تعذر إتمام العملية";
+import type { Locale } from "@/lib/i18n/config";
+import { getMessages } from "@/lib/i18n/messages";
 
 export const GOOGLE_AUTH_UNAVAILABLE = "تسجيل الدخول بحساب Google غير متاح حالياً";
 
@@ -14,7 +11,8 @@ type AuthErrorLike = {
 /**
  * Maps Supabase Auth failures to Arabic. The raw `error.message` is never returned.
  */
-export function authErrorMessage(error: AuthErrorLike | null | undefined): string {
+export function authErrorMessage(error: AuthErrorLike | null | undefined, locale: Locale = "ar"): string {
+  const copy = getMessages(locale).auth;
   const code = error?.code?.toLowerCase() ?? "";
   const message = error?.message?.toLowerCase() ?? "";
 
@@ -23,7 +21,7 @@ export function authErrorMessage(error: AuthErrorLike | null | undefined): strin
     message.includes("unable to validate email") ||
     message.includes("invalid email")
   ) {
-    return INVALID_EMAIL;
+    return copy.invalidEmail;
   }
 
   if (
@@ -31,7 +29,7 @@ export function authErrorMessage(error: AuthErrorLike | null | undefined): strin
     message.includes("password should be at least") ||
     message.includes("weak and easy to guess")
   ) {
-    return WEAK_PASSWORD;
+    return copy.weakPassword;
   }
 
   if (
@@ -39,18 +37,22 @@ export function authErrorMessage(error: AuthErrorLike | null | undefined): strin
     message.includes("invalid login credentials") ||
     message.includes("invalid credentials")
   ) {
-    return WRONG_PASSWORD;
+    return copy.wrongPassword;
   }
 
   if (code === "email_not_confirmed" || message.includes("email not confirmed")) {
-    return EMAIL_NOT_CONFIRMED;
+    return copy.emailNotConfirmed;
   }
 
-  return GENERIC;
+  return copy.generic;
 }
 
 /** @deprecated Use authErrorMessage — kept for plan/checklist naming */
 export const mapAuthError = authErrorMessage;
+
+export function googleAuthUnavailable(locale: Locale = "ar"): string {
+  return getMessages(locale).auth.googleUnavailable;
+}
 
 export const EMAIL_CONFIRMATION_MESSAGE =
   "تم إنشاء حسابك. يرجى التحقق من بريدك الإلكتروني لتأكيد الحساب قبل تسجيل الدخول.";

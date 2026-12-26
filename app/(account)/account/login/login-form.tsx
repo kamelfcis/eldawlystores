@@ -2,17 +2,21 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { GOOGLE_AUTH_UNAVAILABLE, authErrorMessage } from "@/lib/auth/errors";
+import { authErrorMessage, googleAuthUnavailable } from "@/lib/auth/errors";
 import { notify } from "@/lib/feedback/notify";
 import { continueWithGoogle } from "@/lib/auth/google";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { useI18n } from "@/components/i18n/locale-provider";
 
 export function LoginForm({ callbackFailed }: { callbackFailed: boolean }) {
+  const router = useRouter();
+  const { locale, messages } = useI18n();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState(callbackFailed ? GOOGLE_AUTH_UNAVAILABLE : "");
+  const [error, setError] = useState(callbackFailed ? googleAuthUnavailable(locale) : "");
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [redirecting, setRedirecting] = useState(false);
@@ -30,7 +34,7 @@ export function LoginForm({ callbackFailed }: { callbackFailed: boolean }) {
     setError("");
 
     if (!isSupabaseConfigured()) {
-      setError("المصادقة غير متاحة — Supabase غير مُعد");
+      setError(messages.account.authUnavailable);
       setLoading(false);
       return;
     }
@@ -40,7 +44,7 @@ export function LoginForm({ callbackFailed }: { callbackFailed: boolean }) {
       const supabase = createClient();
       const { data, error: authError } = await supabase.auth.signInWithPassword({ email, password });
       if (authError || !data.session || !data.user) {
-        setError(authErrorMessage(authError));
+        setError(authErrorMessage(authError, locale));
         return;
       }
 
@@ -51,13 +55,13 @@ export function LoginForm({ callbackFailed }: { callbackFailed: boolean }) {
       ]);
       if (roleRow?.role === "admin") destination = "/admin";
 
-      notify.success("تم تسجيل الدخول");
+      notify.success(messages.account.loggedIn);
       setRedirecting(true);
       redirectTimer.current = window.setTimeout(() => {
-        window.location.assign(destination);
+        router.push(destination);
       }, 1200);
     } catch {
-      setError(authErrorMessage(null));
+      setError(authErrorMessage(null, locale));
     } finally {
       setLoading(false);
     }
@@ -67,7 +71,7 @@ export function LoginForm({ callbackFailed }: { callbackFailed: boolean }) {
     setError("");
     setGoogleLoading(true);
     try {
-      await continueWithGoogle(setError);
+      await continueWithGoogle(setError, locale);
     } finally {
       setGoogleLoading(false);
     }
@@ -75,31 +79,37 @@ export function LoginForm({ callbackFailed }: { callbackFailed: boolean }) {
 
   return (
     <div className="mx-auto max-w-md space-y-6 py-8">
-      <h1 className="text-center text-[28px] font-bold text-retail-ink">تسجيل الدخول</h1>
+      <h1 className="text-center text-[28px] font-bold text-retail-ink">{messages.account.loginTitle}</h1>
+      <p className="text-center text-[14px] text-graphite">{messages.account.loginLead}</p>
       {redirecting ? (
         <p role="status" className="text-center text-[14px] text-graphite">
-          جاري التحويل...
+          {messages.account.redirecting}
         </p>
       ) : (
         <>
           <form onSubmit={handleLogin} className="space-y-4">
-            <Input type="email" placeholder="البريد الإلكتروني" value={email} onChange={(e) => setEmail(e.target.value)} required />
-            <Input type="password" placeholder="كلمة المرور" value={password} onChange={(e) => setPassword(e.target.value)} required />
+            <Input type="email" placeholder={messages.account.email} value={email} onChange={(e) => setEmail(e.target.value)} required />
+            <Input type="password" placeholder={messages.account.password} value={password} onChange={(e) => setPassword(e.target.value)} required />
             {error && <p className="text-ember-red text-sm">{error}</p>}
             <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? "جاري الدخول..." : "دخول"}
+              {loading ? messages.account.loggingIn : messages.account.login}
             </Button>
           </form>
           <div className="relative">
             <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-mist" /></div>
-            <div className="relative flex justify-center text-xs"><span className="bg-fog px-2 text-graphite">أو</span></div>
+            <div className="relative flex justify-center text-xs"><span className="bg-fog px-2 text-graphite">{messages.common.or}</span></div>
           </div>
           <Button type="button" variant="outline" className="w-full" onClick={handleGoogleLogin} disabled={googleLoading}>
-            المتابعة بحساب Google
+            {messages.account.google}
           </Button>
           <p className="text-center text-sm text-graphite">
-            ليس لديك حساب؟{" "}
-            <Link href="/account/signup" className="text-carbon-ink hover:underline">إنشاء حساب</Link>
+            {messages.account.noAccount}{" "}
+            <Link href="/account/signup" className="text-carbon-ink hover:underline">{messages.account.createAccount}</Link>
+          </p>
+          <p className="text-center text-sm">
+            <Link href="/checkout" className="font-bold text-primary hover:underline">
+              {messages.cart.checkoutGuest}
+            </Link>
           </p>
         </>
       )}

@@ -6,17 +6,14 @@ import { Button } from "@/components/ui/button";
 import { useCart } from "@/components/cart/cart-provider";
 import {
   planReorder,
-  REORDER_NONE_NOTICE,
   REORDER_NOTICE_STORAGE_KEY,
-  REORDER_PARTIAL_NOTICE,
   type ReorderVariant,
 } from "@/lib/account/reorder";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { ProductStatus } from "@/lib/types/database";
 import { cn } from "@/lib/utils/cn";
-
-const REORDER_ERROR = "تعذر إعادة الطلب";
+import { useI18n } from "@/components/i18n/locale-provider";
 
 interface ReorderButtonProps {
   orderId: string;
@@ -34,6 +31,7 @@ type VariantRow = {
   product: {
     id: string;
     name_ar: string;
+    name_en: string | null;
     slug: string;
     status: ProductStatus;
     images: ProductImageRow[] | ProductImageRow | null;
@@ -47,6 +45,8 @@ function normalizeImages(images: ProductImageRow[] | ProductImageRow | null | un
 
 export function ReorderButton({ orderId, className }: ReorderButtonProps) {
   const { addToCart } = useCart();
+  const { messages } = useI18n();
+  const reorderError = messages.account.reorderFailed;
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState("");
@@ -54,7 +54,7 @@ export function ReorderButton({ orderId, className }: ReorderButtonProps) {
   async function handleReorder() {
     setNotice("");
     if (!isSupabaseConfigured()) {
-      setNotice(REORDER_ERROR);
+      setNotice(reorderError);
       return;
     }
 
@@ -67,7 +67,7 @@ export function ReorderButton({ orderId, className }: ReorderButtonProps) {
         .eq("order_id", orderId);
 
       if (linesError || !lines?.length) {
-        setNotice(REORDER_NONE_NOTICE);
+        setNotice(messages.account.reorderNone);
         return;
       }
 
@@ -75,12 +75,12 @@ export function ReorderButton({ orderId, className }: ReorderButtonProps) {
       const { data: variants, error: variantsError } = await supabase
         .from("product_variants")
         .select(
-          "id, sku, price_piasters, compare_at_piasters, stock, product:products(id, name_ar, slug, status, images:product_images(url, sort_order))"
+          "id, sku, price_piasters, compare_at_piasters, stock, product:products(id, name_ar, name_en, slug, status, images:product_images(url, sort_order))"
         )
         .in("id", variantIds);
 
       if (variantsError) {
-        setNotice(REORDER_ERROR);
+        setNotice(reorderError);
         return;
       }
 
@@ -97,6 +97,7 @@ export function ReorderButton({ orderId, className }: ReorderButtonProps) {
             ? {
                 id: row.product.id,
                 nameAr: row.product.name_ar,
+                nameEn: row.product.name_en,
                 slug: row.product.slug,
                 status: row.product.status,
                 imageUrl: sorted[0]?.url ?? "/placeholder-product.svg",
@@ -111,7 +112,7 @@ export function ReorderButton({ orderId, className }: ReorderButtonProps) {
       );
 
       if (plan.addable.length === 0) {
-        setNotice(REORDER_NONE_NOTICE);
+        setNotice(messages.account.reorderNone);
         return;
       }
 
@@ -120,14 +121,14 @@ export function ReorderButton({ orderId, className }: ReorderButtonProps) {
       }
 
       if (plan.skipped.length > 0) {
-        sessionStorage.setItem(REORDER_NOTICE_STORAGE_KEY, REORDER_PARTIAL_NOTICE);
+        sessionStorage.setItem(REORDER_NOTICE_STORAGE_KEY, messages.account.reorderPartial);
       } else {
         sessionStorage.removeItem(REORDER_NOTICE_STORAGE_KEY);
       }
 
       router.push("/cart");
     } catch {
-      setNotice(REORDER_ERROR);
+      setNotice(reorderError);
     } finally {
       setLoading(false);
     }
@@ -142,7 +143,7 @@ export function ReorderButton({ orderId, className }: ReorderButtonProps) {
         disabled={loading}
         onClick={() => void handleReorder()}
       >
-        {loading ? "جاري الإضافة..." : "إعادة الطلب"}
+        {loading ? messages.account.reordering : messages.account.reorder}
       </Button>
       {notice ? <p className="text-[13px] text-graphite">{notice}</p> : null}
     </div>

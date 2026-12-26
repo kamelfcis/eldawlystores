@@ -14,6 +14,12 @@ describe("money", () => {
     expect(formatted).toMatch(/[4٤]/);
   });
 
+  it("omits unnecessary fractional zeros", () => {
+    expect(formatMoney(9000, "en")).toBe("EGP 90");
+    expect(formatMoney(9000, "ar")).not.toContain(".00");
+    expect(formatMoney(4999, "en")).toBe("EGP 49.99");
+  });
+
   it("converts pounds to piasters", () => {
     expect(poundsToPiasters(49.99)).toBe(4999);
     expect(poundsToPiasters(100)).toBe(10000);

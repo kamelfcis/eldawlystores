@@ -4,23 +4,10 @@ import { getAdminCatalog, parseAdminCatalogFilters } from "@/lib/admin/queries";
 import { formatMoney } from "@/lib/money";
 import { listAdminOrders } from "@/lib/orders";
 import type { OrderStatus, ProductStatus } from "@/lib/types/database";
+import { getI18n } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
-const productStatusLabels: Record<ProductStatus, string> = {
-  draft: "مسودة",
-  active: "نشط",
-  archived: "مؤرشف",
-};
-
-const orderStatusLabels: Record<OrderStatus, string> = {
-  pending: "معلق",
-  confirmed: "مؤكد",
-  shipped: "تم الشحن",
-  delivered: "تم التسليم",
-  cancelled: "ملغي",
-  rejected: "مرفوض",
-};
 
 function xlsxResponse(bytes: Uint8Array, filename: string) {
   return new NextResponse(Buffer.from(bytes), {
@@ -34,6 +21,20 @@ function xlsxResponse(bytes: Uint8Array, filename: string) {
 
 export async function GET(request: NextRequest) {
   const resource = request.nextUrl.searchParams.get("resource");
+  const { locale, messages } = await getI18n();
+  const productStatusLabels: Record<ProductStatus, string> = {
+    draft: messages.admin.draft,
+    active: messages.admin.active,
+    archived: messages.admin.archived,
+  };
+  const orderStatusLabels: Record<OrderStatus, string> = {
+    pending: messages.status.pending,
+    confirmed: messages.status.confirmed,
+    shipped: messages.status.shipped,
+    delivered: messages.status.delivered,
+    cancelled: messages.status.cancelled,
+    rejected: messages.status.rejected,
+  };
 
   if (resource === "products") {
     const filters = parseAdminCatalogFilters({
@@ -45,15 +46,16 @@ export async function GET(request: NextRequest) {
       stock: request.nextUrl.searchParams.get("stock"),
     });
     const { products, error } = await getAdminCatalog(filters);
-    if (error) return NextResponse.json({ error: "تعذر تصدير المنتجات" }, { status: 500 });
+    if (error) return NextResponse.json({ error: locale === "en" ? "Could not export products" : "تعذر تصدير المنتجات" }, { status: 500 });
 
     const bytes = await buildXlsx(
-      "المنتجات",
-      ["المنتج", "SKU", "السعر", "المخزون", "الحالة"],
+      messages.admin.products,
+      [messages.admin.nameAr, messages.admin.nameEn, "SKU", messages.admin.price, messages.admin.stock, messages.admin.status],
       products.map((product) => [
         product.name_ar,
+        product.name_en ?? "",
         product.sku,
-        formatMoney(product.price_piasters),
+        formatMoney(product.price_piasters, locale),
         product.stock,
         productStatusLabels[product.status],
       ])
@@ -63,20 +65,20 @@ export async function GET(request: NextRequest) {
 
   if (resource === "orders") {
     const { orders, error } = await listAdminOrders();
-    if (error) return NextResponse.json({ error: "تعذر تصدير الطلبات" }, { status: 500 });
+    if (error) return NextResponse.json({ error: locale === "en" ? "Could not export orders" : "تعذر تصدير الطلبات" }, { status: 500 });
 
     const bytes = await buildXlsx(
-      "الطلبات",
-      ["رقم الطلب", "العميل", "الحالة", "الإجمالي"],
+      messages.admin.orders,
+      [messages.admin.orderNumber, messages.admin.customer, messages.admin.status, messages.admin.total],
       orders.map((order) => [
         order.orderNumber,
         order.customerName,
         orderStatusLabels[order.status],
-        formatMoney(order.totalPiasters),
+        formatMoney(order.totalPiasters, locale),
       ])
     );
     return xlsxResponse(bytes, "orders.xlsx");
   }
 
-  return NextResponse.json({ error: "نوع التصدير غير صالح" }, { status: 400 });
+  return NextResponse.json({ error: locale === "en" ? "The export type is invalid" : "نوع التصدير غير صالح" }, { status: 400 });
 }

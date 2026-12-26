@@ -10,16 +10,11 @@ import {
   subscribeProgress,
 } from "@/lib/loading/operations";
 import { installRouteSignals } from "@/lib/loading/route-signals";
-
-function liveLabel(mode: "indeterminate" | "determinate", ratio: number | null) {
-  if (mode === "determinate" && ratio != null) {
-    const step = Math.floor(ratio * 4) * 25;
-    return `رفع ${step}٪`;
-  }
-  return "جارٍ التحميل";
-}
+import { useI18n } from "@/components/i18n/locale-provider";
+import { interpolate } from "@/lib/i18n/messages";
 
 export function ProgressBar() {
+  const { messages } = useI18n();
   const pathname = usePathname();
   const search = useSearchParams().toString();
   const progress = useSyncExternalStore(subscribeProgress, getProgressSnapshot, getServerProgressSnapshot);
@@ -46,13 +41,17 @@ export function ProgressBar() {
       aria-valuemin={determinate ? 0 : undefined}
       aria-valuemax={determinate ? 100 : undefined}
       aria-valuenow={percent}
-      aria-label={determinate ? "تقدم الرفع" : "جارٍ التحميل"}
+      aria-label={determinate ? messages.loading.uploadProgress : messages.common.loading}
     >
       <div
         className={determinate ? "doly-progress__determinate" : "doly-progress__indeterminate"}
         style={determinate ? { width: `${percent}%` } : undefined}
       />
-      <span className="sr-only">{liveLabel(progress.mode, progress.ratio)}</span>
+      <span className="sr-only">
+        {determinate && progress.ratio != null
+          ? interpolate(messages.loading.uploadPercent, { step: Math.floor(progress.ratio * 4) * 25 })
+          : messages.common.loading}
+      </span>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useDeferredBusy } from "./use-deferred-busy";
+import { useI18n } from "@/components/i18n/locale-provider";
 
 export function UploadProgress({
   active,
@@ -11,6 +12,7 @@ export function UploadProgress({
   loaded: number;
   total: number;
 }) {
+  const { messages } = useI18n();
   const show = useDeferredBusy(active);
   if (!show) return null;
 
@@ -26,7 +28,7 @@ export function UploadProgress({
         aria-valuemin={known ? 0 : undefined}
         aria-valuemax={known ? 100 : undefined}
         aria-valuenow={known ? percent : undefined}
-        aria-label={known ? "تقدم رفع الصورة" : "جارٍ رفع الصورة"}
+        aria-label={known ? messages.loading.imageUploadProgress : messages.loading.uploading}
       >
         <div
           className={known ? "h-full bg-carbon-ink" : "h-full w-2/5 bg-carbon-ink motion-safe:animate-pulse"}
@@ -34,7 +36,7 @@ export function UploadProgress({
         />
       </div>
       <p className="text-xs text-graphite" role="status">
-        {known ? `${percent}%` : "جارٍ الرفع"}
+        {known ? `${percent}%` : messages.loading.uploading}
       </p>
     </div>
   );

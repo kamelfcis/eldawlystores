@@ -2,7 +2,9 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { DashboardCharts } from "@/components/admin/dashboard-charts";
+import { LocaleProvider } from "@/components/i18n/locale-provider";
 import { ProductGallery } from "@/components/product/product-gallery";
+import { ar } from "@/lib/i18n/ar";
 import { emptyDaySeries } from "@/lib/orders/trends";
 
 describe("product gallery states", () => {
@@ -29,17 +31,21 @@ describe("product gallery states", () => {
 describe("admin charts empty state", () => {
   it("renders the Arabic lines in the chart frames and no bars", () => {
     const html = renderToStaticMarkup(
-      createElement(DashboardCharts, {
-        days: emptyDaySeries(new Date("2026-10-06T12:00:00Z")),
-        statuses: [
-          { status: "pending", label: "معلق", count: 0, color: "#c47b12" },
-          { status: "confirmed", label: "مؤكد", count: 0, color: "#1d4e89" },
-          { status: "shipped", label: "تم الشحن", count: 0, color: "#0f6e6b" },
-          { status: "delivered", label: "تم التسليم", count: 0, color: "#5c4d8a" },
-          { status: "cancelled", label: "ملغي", count: 0, color: "#cc2e39" },
-          { status: "rejected", label: "مرفوض", count: 0, color: "#cc2e39" },
-        ],
-      })
+      createElement(
+        LocaleProvider,
+        { locale: "ar", messages: ar },
+        createElement(DashboardCharts, {
+          days: emptyDaySeries(new Date("2026-10-06T12:00:00Z")),
+          statuses: [
+            { status: "pending", label: "معلق", count: 0, color: "#c47b12" },
+            { status: "confirmed", label: "مؤكد", count: 0, color: "#1d4e89" },
+            { status: "shipped", label: "تم الشحن", count: 0, color: "#0f6e6b" },
+            { status: "delivered", label: "تم التسليم", count: 0, color: "#5c4d8a" },
+            { status: "cancelled", label: "ملغي", count: 0, color: "#cc2e39" },
+            { status: "rejected", label: "مرفوض", count: 0, color: "#cc2e39" },
+          ],
+        })
+      )
     );
     expect(html).toContain("لا توجد طلبات خلال آخر 14 يومًا.");
     expect(html).toContain("لا توجد إيرادات خلال آخر 14 يومًا.");

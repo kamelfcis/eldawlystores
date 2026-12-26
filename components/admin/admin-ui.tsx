@@ -104,21 +104,14 @@ export function AdminListCell({ label, children }: { label: string; children: Re
   );
 }
 
-export function AdminError({ message }: { message: string | null | undefined }) {
-  if (!message) return null;
-  return (
-    <p className="rounded-[4px] border border-mist bg-paper-white px-3 py-2 text-[14px] text-carbon-ink">{message}</p>
-  );
-}
-
 export function AdminEmpty({ children }: { children: React.ReactNode }) {
   return <p className="rounded-[8px] border border-mist bg-paper-white px-4 py-8 text-center text-[14px] text-graphite">{children}</p>;
 }
 
-export function formatAdminTime(iso: string): string {
+export function formatAdminTime(iso: string, locale: "ar" | "en" = "ar"): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat("ar-EG", {
+  return new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "ar-EG", {
     dateStyle: "medium",
     timeStyle: "short",
     timeZone: "Africa/Cairo",

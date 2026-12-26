@@ -4,21 +4,25 @@ import { notFound, redirect } from "next/navigation";
 import { ReorderButton } from "@/components/account/reorder-button";
 import { OrderStatusChip } from "@/components/account/order-status-chip";
 import { getSessionRole } from "@/lib/auth";
-import { ORDER_STATUS_LABELS } from "@/lib/account/order-status";
-import { formatMoney } from "@/lib/money";
-import { loadOrderItemImageUrls, PLACEHOLDER_PRODUCT_IMAGE } from "@/lib/orders/variant-images";
+import { loadOrderItemImageUrls, loadVariantProductNames, localizedOrderItemName, PLACEHOLDER_PRODUCT_IMAGE } from "@/lib/orders/variant-images";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { OrderStatus } from "@/lib/types/database";
+import { getI18n } from "@/lib/i18n/server";
+import { interpolate } from "@/lib/i18n/messages";
+import { formatMoney } from "@/lib/money";
 
-export const metadata = { title: "تفاصيل الطلب" };
+export async function generateMetadata() {
+  const { messages } = await getI18n();
+  return { title: messages.account.orderDetails };
+}
 
 interface OrderDetailPageProps {
   params: Promise<{ id: string }>;
 }
 
-function formatOrderDate(value: string): string {
-  return new Date(value).toLocaleDateString("ar-EG", {
+function formatOrderDate(value: string, locale: string): string {
+  return new Date(value).toLocaleDateString(locale === "en" ? "en-GB" : "ar-EG", {
     year: "numeric",
     month: "long",
     day: "numeric",
@@ -31,7 +35,7 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
   if (!isSupabaseConfigured()) notFound();
 
   const { id } = await params;
-  const supabase = await createClient();
+  const [{ locale, messages }, supabase] = await Promise.all([getI18n(), createClient()]);
 
   const [orderResult, itemsResult, historyResult] = await Promise.all([
     supabase
@@ -57,27 +61,34 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
   const items = itemsResult.data ?? [];
   const history = historyResult.error ? [] : (historyResult.data ?? []);
   const status = order.status as OrderStatus;
-  const imageByVariant = await loadOrderItemImageUrls(
-    supabase,
-    items.map((item) => item.variant_id)
-  );
+  const [imageByVariant, namesByVariant] = await Promise.all([
+    loadOrderItemImageUrls(
+      supabase,
+      items.map((item) => item.variant_id)
+    ),
+    loadVariantProductNames(
+      supabase,
+      items.map((item) => item.variant_id)
+    ),
+  ]);
+  const dateLocale = locale === "en" ? "en-GB" : "ar-EG";
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-retail-ink">تفاصيل الطلب</h1>
+        <h1 className="text-2xl font-bold text-retail-ink">{messages.account.orderDetails}</h1>
         <Link
           href="/account/orders"
           className="rounded-[4px] text-[14px] text-graphite hover:text-carbon-ink hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-carbon-ink"
         >
-          العودة للطلبات
+          {messages.account.backToOrders}
         </Link>
       </div>
 
       <div className="rounded-[8px] border border-retail-line bg-paper-white p-4 text-sm">
         <div className="flex flex-wrap items-center gap-2">
           <p>
-            رقم الطلب:{" "}
+            {messages.account.orderNumber}:{" "}
             <span dir="ltr" className="font-mono font-bold text-retail-ink">
               {order.order_number}
             </span>
@@ -85,37 +96,42 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
           <OrderStatusChip status={status} />
         </div>
         <p className="mt-2 text-graphite">
-          التاريخ:{" "}
-          <time dateTime={order.created_at}>{formatOrderDate(order.created_at)}</time>
+          {messages.account.date}:{" "}
+          <time dateTime={order.created_at}>{formatOrderDate(order.created_at, locale)}</time>
         </p>
-        <p className="mt-1 font-bold text-retail-ink">الإجمالي: {formatMoney(order.total_piasters)}</p>
+        <p className="mt-1 font-bold text-retail-ink">
+          {messages.account.total}: {formatMoney(order.total_piasters, locale)}
+        </p>
         <div className="mt-4">
           <ReorderButton orderId={order.id} />
         </div>
       </div>
 
       <section>
-        <h2 className="mb-3 text-[16px] font-bold text-retail-ink">المنتجات</h2>
+        <h2 className="mb-3 text-[16px] font-bold text-retail-ink">{messages.account.products}</h2>
         <ul className="space-y-3 text-sm">
           {items.map((item) => {
             const imageUrl = imageByVariant.get(item.variant_id) ?? PLACEHOLDER_PRODUCT_IMAGE;
+            const name = localizedOrderItemName(item.product_name, namesByVariant.get(item.variant_id), locale);
             return (
               <li key={item.id} className="flex items-center gap-3 border-b border-mist pb-3">
                 <div className="relative h-[72px] w-[72px] shrink-0 overflow-hidden rounded-[8px] bg-fog">
                   <Image
                     src={imageUrl}
-                    alt={item.product_name}
+                    alt={name}
                     fill
                     className="object-contain p-1"
                     sizes="72px"
                   />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[14px] font-medium text-retail-ink">{item.product_name}</p>
-                  <p className="text-[12px] text-graphite">الكمية: {item.quantity}</p>
+                  <p className="text-[14px] font-medium text-retail-ink">{name}</p>
+                  <p className="text-[12px] text-graphite">
+                    {interpolate(messages.account.quantity, { count: item.quantity })}
+                  </p>
                 </div>
                 <p className="shrink-0 text-[14px] font-bold text-retail-ink">
-                  {formatMoney(item.unit_price_piasters * item.quantity)}
+                  {formatMoney(item.unit_price_piasters * item.quantity, locale)}
                 </p>
               </li>
             );
@@ -125,7 +141,7 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
 
       {history.length > 0 ? (
         <section>
-          <h2 className="mb-3 text-[16px] font-bold text-retail-ink">سجل الحالة</h2>
+          <h2 className="mb-3 text-[16px] font-bold text-retail-ink">{messages.account.statusHistory}</h2>
           <ol className="relative space-y-4 border-s border-mist ps-4">
             {history.map((entry) => (
               <li key={entry.id} className="relative">
@@ -134,10 +150,10 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
                   className="absolute -start-[21px] top-1.5 h-2.5 w-2.5 rounded-full bg-carbon-ink"
                 />
                 <p className="text-[14px] font-bold text-retail-ink">
-                  {ORDER_STATUS_LABELS[entry.status as OrderStatus] ?? entry.status}
+                  {messages.status[entry.status as OrderStatus] ?? entry.status}
                 </p>
                 <p className="text-[12px] text-graphite">
-                  {new Date(entry.created_at).toLocaleString("ar-EG")}
+                  {new Date(entry.created_at).toLocaleString(dateLocale)}
                 </p>
                 {entry.note ? <p className="mt-1 text-[13px] text-graphite">{entry.note}</p> : null}
               </li>
