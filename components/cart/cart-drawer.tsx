@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { createContext, useCallback, useContext, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ShoppingCart } from "lucide-react";
@@ -10,11 +10,40 @@ import { useCart } from "@/components/cart/cart-provider";
 import { useI18n } from "@/components/i18n/locale-provider";
 import { cartItemName } from "@/lib/catalog/locale";
 
+const CART_SHEET_CLASS =
+  "store-drawer-sheet inset-y-0 start-0 end-auto top-0 left-auto h-dvh max-h-none w-[min(360px,88vw)] max-w-none translate-x-0 translate-y-0 overflow-hidden rounded-none border-0 border-e border-mist bg-paper-white p-0 sm:rounded-none";
+
 function useMounted() {
   return useSyncExternalStore(
     () => () => {},
     () => true,
     () => false
+  );
+}
+
+type CartDrawerContextValue = {
+  openCart: () => void;
+  closeCart: () => void;
+};
+
+const CartDrawerContext = createContext<CartDrawerContextValue | null>(null);
+
+function useCartDrawer() {
+  const ctx = useContext(CartDrawerContext);
+  if (!ctx) throw new Error("useCartDrawer must be used within CartDrawerProvider");
+  return ctx;
+}
+
+export function CartDrawerProvider({ children }: { children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const openCart = useCallback(() => setOpen(true), []);
+  const closeCart = useCallback(() => setOpen(false), []);
+
+  return (
+    <CartDrawerContext.Provider value={{ openCart, closeCart }}>
+      {children}
+      <CartDrawer open={open} onOpenChange={setOpen} />
+    </CartDrawerContext.Provider>
   );
 }
 
@@ -29,33 +58,30 @@ export function CartDrawerTrigger({
 }) {
   const { itemCount } = useCart();
   const { messages } = useI18n();
+  const { openCart } = useCartDrawer();
   const mounted = useMounted();
-  const [open, setOpen] = useState(false);
 
   const defaultClass =
     "relative inline-flex h-10 items-center gap-2 rounded-full bg-primary px-4 text-[14px] font-medium text-paper-white shadow-sm hover:bg-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30";
 
   return (
-    <>
-      <button
-        type="button"
-        className={className ?? defaultClass}
-        aria-label={messages.nav.cart}
-        onClick={() => {
-          onOpen?.();
-          setOpen(true);
-        }}
-      >
-        <ShoppingCart className="h-5 w-5 shrink-0" strokeWidth={1.75} />
-        {menuItem ? <span>{messages.nav.cart}</span> : <span className="hidden sm:inline">{messages.nav.cart}</span>}
-        {mounted && itemCount > 0 ? (
-          <span className="absolute -top-1 -start-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-retail-red px-1 text-[10px] text-paper-white">
-            {itemCount}
-          </span>
-        ) : null}
-      </button>
-      <CartDrawer open={open} onOpenChange={setOpen} />
-    </>
+    <button
+      type="button"
+      className={className ?? defaultClass}
+      aria-label={messages.nav.cart}
+      onClick={() => {
+        openCart();
+        onOpen?.();
+      }}
+    >
+      <ShoppingCart className="h-5 w-5 shrink-0" strokeWidth={1.75} />
+      {menuItem ? <span>{messages.nav.cart}</span> : <span className="hidden sm:inline">{messages.nav.cart}</span>}
+      {mounted && itemCount > 0 ? (
+        <span className="absolute -top-1 -start-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-retail-red px-1 text-[10px] text-paper-white">
+          {itemCount}
+        </span>
+      ) : null}
+    </button>
   );
 }
 
@@ -65,18 +91,17 @@ export function CartDrawer({ open, onOpenChange }: { open: boolean; onOpenChange
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        className="fixed inset-y-0 start-0 end-auto top-0 max-h-none w-full max-w-md translate-x-0 translate-y-0 rounded-none border-0 border-e border-mist p-0 sm:rounded-none"
-        aria-describedby={undefined}
-      >
-        <div className="flex h-full flex-col">
+      <DialogContent className={CART_SHEET_CLASS} aria-describedby={undefined}>
+        <div className="flex h-full min-h-0 flex-col">
           <DialogHeader className="border-b border-mist px-4 py-4 text-start">
             <DialogTitle>{messages.cart.title}</DialogTitle>
           </DialogHeader>
 
           {!ready ? (
             <div className="flex flex-1 items-center justify-center px-4 py-12 text-center">
-              <p className="text-sm text-graphite" role="status">{messages.cart.loading}</p>
+              <p className="text-sm text-graphite" role="status">
+                {messages.cart.loading}
+              </p>
             </div>
           ) : cart.items.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-4 px-4 py-12 text-center">

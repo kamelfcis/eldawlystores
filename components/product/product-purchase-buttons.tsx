@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/components/cart/cart-provider";
 import { notify } from "@/lib/feedback/notify";
-import { hapticTap } from "@/lib/haptics";
 import type { ProductWithDetails, ProductVariant } from "@/lib/types/database";
 import { useI18n } from "@/components/i18n/locale-provider";
 
@@ -54,7 +53,6 @@ export function ProductPurchaseButtons({
         variant="retail"
         className="w-full sm:w-auto"
         onClick={() => {
-          hapticTap();
           addItem();
           notify.success(messages.product.addedToast);
           setAdded(true);
@@ -80,7 +78,6 @@ export function ProductPurchaseButtons({
         variant="outline"
         className="w-full border-primary text-primary hover:bg-primary/5 sm:w-auto"
         onClick={() => {
-          hapticTap();
           addItem();
           router.push("/checkout");
         }}

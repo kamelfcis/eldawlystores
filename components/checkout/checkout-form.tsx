@@ -17,6 +17,7 @@ import { governorateLabel } from "@/lib/i18n/governorates";
 import { interpolate } from "@/lib/i18n/messages";
 import { cartItemName } from "@/lib/catalog/locale";
 import { notify } from "@/lib/feedback/notify";
+import { hapticCheckoutSuccess, playCheckoutSuccessSound } from "@/lib/haptics";
 
 export interface CheckoutShippingOption {
   governorate: string;
@@ -178,6 +179,8 @@ export function CheckoutForm({ shippingOptions }: { shippingOptions: CheckoutShi
         return;
       }
       clear();
+      hapticCheckoutSuccess();
+      playCheckoutSuccessSound();
       notify.success(messages.checkout.orderSuccess, {
         id: "checkout-order-success",
         duration: 5500,

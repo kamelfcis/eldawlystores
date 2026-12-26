@@ -9,7 +9,6 @@ import { BottomSheet, BottomSheetClose, BottomSheetContent, BottomSheetHandle } 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useCart } from "@/components/cart/cart-provider";
 import { notify } from "@/lib/feedback/notify";
-import { hapticTap } from "@/lib/haptics";
 import { ProductPrice } from "@/components/product/product-price";
 import { stockLabel } from "@/lib/catalog/stock-label";
 import { WishlistButton } from "@/components/wishlist/wishlist-button";
@@ -158,7 +157,6 @@ export function ProductCard({
   const cardRef = useRef<HTMLElement>(null);
 
   const productTapFeedback = useCallback(() => {
-    hapticTap();
     const card = cardRef.current;
     if (!card || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       return;

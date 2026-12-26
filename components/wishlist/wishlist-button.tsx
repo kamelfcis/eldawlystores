@@ -3,7 +3,6 @@
 import { Heart } from "lucide-react";
 import { useWishlist } from "@/components/wishlist/wishlist-provider";
 import { notify } from "@/lib/feedback/notify";
-import { hapticTap } from "@/lib/haptics";
 import { cn } from "@/lib/utils/cn";
 import { useI18n } from "@/components/i18n/locale-provider";
 
@@ -30,7 +29,6 @@ export function WishlistButton({
       onClick={(event) => {
         event.preventDefault();
         event.stopPropagation();
-        hapticTap();
         notify.success(saved ? messages.product.wishlistRemoved : messages.product.wishlistAdded);
         toggle(productId);
       }}

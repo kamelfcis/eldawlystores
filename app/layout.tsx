@@ -3,6 +3,8 @@ import { Suspense } from "react";
 import { IBM_Plex_Mono, Tajawal } from "next/font/google";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { CartProvider } from "@/components/cart/cart-provider";
+import { CartDrawerProvider } from "@/components/cart/cart-drawer";
+import { HapticProvider } from "@/components/providers/haptic-provider";
 import { WishlistProvider } from "@/components/wishlist/wishlist-provider";
 import { CompareProvider } from "@/components/compare/compare-provider";
 import { ThemeSync } from "@/components/layout/theme-sync";
@@ -72,12 +74,16 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </Suspense>
           <QueryProvider>
             <CartProvider>
-              <WishlistProvider>
-                <CompareProvider>
-                  {children}
-                  <AppToaster />
-                </CompareProvider>
-              </WishlistProvider>
+              <CartDrawerProvider>
+                <HapticProvider>
+                  <WishlistProvider>
+                    <CompareProvider>
+                      {children}
+                      <AppToaster />
+                    </CompareProvider>
+                  </WishlistProvider>
+                </HapticProvider>
+              </CartDrawerProvider>
             </CartProvider>
           </QueryProvider>
         </LocaleProvider>
