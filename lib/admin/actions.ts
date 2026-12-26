@@ -10,7 +10,7 @@ import {
   validateAdminNotificationEmails,
 } from "@/lib/admin/notification-emails";
 import { assertAdmin } from "@/lib/auth";
-import { updateAdminOrderStatus } from "@/lib/orders";
+import { updateAdminOrderStatus, wipeAllOrdersForAdmin } from "@/lib/orders";
 import { createClient } from "@/lib/supabase/server";
 import { serializeStorefrontBranding, STOREFRONT_BRANDING_KEY } from "@/lib/store-branding";
 import { poundsToPiasters } from "@/lib/money";
@@ -754,4 +754,14 @@ export async function saveShippingRate(_prev: FormState, formData: FormData): Pr
 
   revalidateCatalog();
   return { error: null, saved: true, notice: null };
+}
+
+/** Admin-only bulk wipe; pass confirmation exactly `DELETE ALL ORDERS`. */
+export async function wipeAllOrdersAction(confirmation: string) {
+  const result = await wipeAllOrdersForAdmin(confirmation);
+  if (!result.error) {
+    revalidatePath("/admin");
+    revalidatePath("/admin/orders");
+  }
+  return result;
 }

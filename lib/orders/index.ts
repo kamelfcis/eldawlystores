@@ -629,3 +629,57 @@ export async function updateAdminOrderStatus(
 
   return { success: true };
 }
+
+const WIPE_ALL_ORDERS_CONFIRMATION = "DELETE ALL ORDERS";
+const NIL_UUID = "00000000-0000-0000-0000-000000000000";
+
+export type WipeAllOrdersResult = {
+  deleted: { orders: number; order_items: number; order_status_history: number };
+  error: string | null;
+};
+
+/** Irreversible. Requires admin session and exact confirmation phrase. Uses service role for bulk delete. */
+export async function wipeAllOrdersForAdmin(confirmation: string): Promise<WipeAllOrdersResult> {
+  const empty = { orders: 0, order_items: 0, order_status_history: 0 };
+
+  if (confirmation !== WIPE_ALL_ORDERS_CONFIRMATION) {
+    return { deleted: empty, error: "تأكيد غير صحيح" };
+  }
+
+  const { assertAdmin } = await import("@/lib/auth");
+  await assertAdmin();
+
+  if (!isServiceRoleConfigured()) {
+    return { deleted: empty, error: "مفتاح الخدمة غير مُعد" };
+  }
+
+  const { createServiceClient } = await import("@/lib/supabase/server");
+  const supabase = createServiceClient();
+
+  async function tableCount(table: "orders" | "order_items" | "order_status_history") {
+    const { count, error } = await supabase.from(table).select("id", { count: "exact", head: true });
+    if (error) throw error;
+    return count ?? 0;
+  }
+
+  try {
+    const before = {
+      order_status_history: await tableCount("order_status_history"),
+      order_items: await tableCount("order_items"),
+      orders: await tableCount("orders"),
+    };
+
+    for (const table of ["order_status_history", "order_items", "orders"] as const) {
+      const { error } = await supabase.from(table).delete().gte("id", NIL_UUID);
+      if (error) return { deleted: empty, error: arabicDbError(error) };
+    }
+
+    return {
+      deleted: before,
+      error: null,
+    };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "تعذر حذف الطلبات";
+    return { deleted: empty, error: arabicDbError({ message }) ?? message };
+  }
+}

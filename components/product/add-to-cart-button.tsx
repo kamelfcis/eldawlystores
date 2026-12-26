@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/components/cart/cart-provider";
 import { notify } from "@/lib/feedback/notify";
+import { hapticTap } from "@/lib/haptics";
 import type { ProductWithDetails, ProductVariant } from "@/lib/types/database";
 import { useI18n } from "@/components/i18n/locale-provider";
 
@@ -30,6 +31,7 @@ export function AddToCartButton({ product, variant }: AddToCartButtonProps) {
       variant="retail"
       className="w-full sm:w-auto"
       onClick={() => {
+        hapticTap();
         addToCart({
           variantId: variant.id,
           productId: product.id,

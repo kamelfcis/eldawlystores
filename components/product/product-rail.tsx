@@ -176,13 +176,13 @@ export function ProductRail({ products }: ProductRailProps) {
 
       <div
         ref={scrollerRef}
-        className="touch-rail product-rail flex flex-nowrap gap-6 overflow-x-auto scrollbar-hide"
+        className="touch-rail product-rail flex flex-nowrap gap-4 overflow-x-auto scrollbar-hide md:gap-5"
       >
         {products.map((product) => (
           <div
             key={product.id}
             data-rail-card
-            className="w-[min(280px,78vw)] shrink-0 snap-start md:w-[calc((100%-48px)/3)] lg:w-[calc((100%-72px)/4)] xl:w-[calc((100%-96px)/5)]"
+            className="w-[min(248px,72vw)] shrink-0 snap-start md:w-[calc((100%-40px)/3)] lg:w-[calc((100%-60px)/4)] xl:w-[calc((100%-80px)/5)]"
           >
             <ProductCard product={product} showAltImage={false} />
           </div>
