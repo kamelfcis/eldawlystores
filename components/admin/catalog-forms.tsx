@@ -93,9 +93,11 @@ export function ProductForm({
       <Field label={messages.admin.nameEn}>
         <Input name="name_en" defaultValue={product?.name_en ?? ""} required />
       </Field>
-      <Field label={messages.admin.slug}>
-        <Input name="slug" defaultValue={product?.slug} placeholder="iphone-16" required />
-      </Field>
+      {product ? (
+        <Field label={messages.admin.slug}>
+          <Input name="slug" defaultValue={product.slug} readOnly className="bg-fog font-mono" aria-readonly />
+        </Field>
+      ) : null}
       <Field label={messages.admin.descriptionAr}>
         <Input name="description_ar" defaultValue={product?.description_ar ?? ""} />
       </Field>
@@ -129,19 +131,33 @@ export function ProductForm({
           <option value="archived">{messages.admin.archived}</option>
         </select>
       </Field>
-      <Field label="SKU">
-        <Input name="sku" defaultValue={product?.sku} className="font-mono" required />
+      {product ? (
+        <Field label={messages.admin.sku}>
+          <Input name="sku" defaultValue={product.sku} readOnly className="bg-fog font-mono" aria-readonly />
+        </Field>
+      ) : null}
+      <Field label={messages.admin.pricePounds}>
+        <Input
+          name="price_pounds"
+          dir="ltr"
+          lang="en"
+          inputMode="decimal"
+          defaultValue={poundsInputValue(product?.price_piasters ?? 0) || "0"}
+          required
+        />
       </Field>
-      <Field label={messages.admin.pricePiasters}>
-        <Input name="price_piasters" type="number" min={0} step={1} defaultValue={product?.price_piasters ?? 0} required />
-      </Field>
-      <Field label={messages.admin.compareAtPiasters}>
-        <Input name="compare_at_piasters" type="number" min={0} step={1} defaultValue={product?.compare_at_piasters ?? ""} />
+      <Field label={messages.admin.compareAtPounds}>
+        <Input
+          name="compare_at_pounds"
+          dir="ltr"
+          lang="en"
+          inputMode="decimal"
+          defaultValue={poundsInputValue(product?.compare_at_piasters ?? undefined)}
+        />
       </Field>
       <Field label={messages.admin.stock}>
         <Input name="stock" type="number" min={0} step={1} defaultValue={product?.stock ?? 0} required />
       </Field>
-      <p className="text-[14px] text-graphite sm:col-span-2">{messages.admin.priceHint}</p>
       <ProductSpecsField initial={product?.specs ?? []} />
       <ProductGalleryField initial={galleryFromImages(product?.images ?? [])} r2Enabled={r2Enabled} />
       <div className="flex items-center gap-3 sm:col-span-2">

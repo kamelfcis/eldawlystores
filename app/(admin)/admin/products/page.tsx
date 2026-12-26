@@ -239,6 +239,7 @@ export default async function AdminProductsPage({
                   <div className="flex items-center gap-3 pt-2">
                     <Link href={href({ edit: product.id })} className="font-bold tracking-[0.038em] text-carbon-ink">{messages.admin.edit}</Link>
                     {product.status !== "archived" ? <ArchiveProductForm productId={product.id} /> : null}
+                    <DeleteProductForm productId={product.id} />
                   </div>
                 </div>
               </li>
@@ -277,6 +278,7 @@ export default async function AdminProductsPage({
                     {messages.admin.edit}
                   </Link>
                   {product.status !== "archived" ? <ArchiveProductForm productId={product.id} /> : null}
+                  <DeleteProductForm productId={product.id} />
                 </div>
               </AdminListCell>
             </AdminListRow>

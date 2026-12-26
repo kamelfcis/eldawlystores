@@ -1,5 +1,6 @@
 "use server";
 
+import { randomBytes } from "node:crypto";
 import { revalidatePath, updateTag } from "next/cache";
 import { STORE_PUBLIC_CACHE_TAG } from "@/lib/cache/public";
 import { redirect } from "next/navigation";
@@ -66,6 +67,41 @@ function isUuid(value: string): boolean {
 
 function isSlug(value: string): boolean {
   return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
+}
+
+function slugifyFromNameEn(nameEn: string): string {
+  const slug = nameEn
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .replace(/-{2,}/g, "-");
+  if (slug && isSlug(slug)) return slug;
+  return `item-${randomBytes(4).toString("hex")}`;
+}
+
+function generateProductSku(): string {
+  return `DOLY-${randomBytes(4).toString("hex").toUpperCase()}`;
+}
+
+function isUniqueViolation(error: { code?: string } | null | undefined): boolean {
+  return error?.code === "23505";
+}
+
+async function uniqueProductSlug(
+  supabase: Awaited<ReturnType<typeof adminClient>>,
+  base: string,
+  excludeProductId?: string
+): Promise<string> {
+  let candidate = base;
+  for (let suffix = 2; suffix < 10_000; suffix++) {
+    const { data, error } = await supabase.from("products").select("id").eq("slug", candidate).maybeSingle();
+    if (error) throw error;
+    if (!data || (excludeProductId && data.id === excludeProductId)) return candidate;
+    candidate = `${base}-${suffix}`;
+  }
+  return `${base}-${randomBytes(3).toString("hex")}`;
 }
 
 function dbMessage(error: { code?: string; message?: string } | null | undefined): string {
@@ -180,27 +216,51 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
   const view = readString(formData, "view") === "table" ? "table" : "cards";
   const nameAr = readString(formData, "name_ar");
   const nameEn = readString(formData, "name_en");
-  const slug = readString(formData, "slug").toLowerCase();
   const description = readString(formData, "description_ar");
   const descriptionEn = readString(formData, "description_en");
   const categoryId = readString(formData, "category_id");
   const brandId = readString(formData, "brand_id");
   const status = readString(formData, "status");
-  const sku = readString(formData, "sku");
-  const price = readInt(readString(formData, "price_piasters"));
-  const compareRaw = readString(formData, "compare_at_piasters");
-  const compareAt = compareRaw === "" ? null : readInt(compareRaw);
+  const priceRaw = readString(formData, "price_pounds");
+  const compareRaw = readString(formData, "compare_at_pounds");
+  const price = readPoundsToPiasters(priceRaw);
+  const compareAt = compareRaw === "" ? null : readPoundsToPiasters(compareRaw);
   const stock = readInt(readString(formData, "stock"));
   const gallery = readGallery(formData);
   const document = parseSpecsFromFormData(formData);
 
   if (nameAr.length < 2) return { error: "اسم المنتج بالعربية مطلوب", saved: false, notice: null };
   if (nameEn.length < 2) return { error: "اسم المنتج بالإنجليزية مطلوب", saved: false, notice: null };
-  if (!isSlug(slug)) return { error: "الرابط يجب أن يكون بالإنجليزية وشرطات فقط", saved: false, notice: null };
   if (!categoryId) return { error: "اختر فئة", saved: false, notice: null };
   if (!isProductStatus(status)) return { error: "حالة المنتج غير صالحة", saved: false, notice: null };
-  if (!sku) return { error: "SKU مطلوب", saved: false, notice: null };
-  if (price == null) return { error: "السعر بالقرش يجب أن يكون رقماً صحيحاً", saved: false, notice: null };
+
+  let slug = readString(formData, "slug").toLowerCase();
+  if (productId) {
+    if (!slug) {
+      const { data } = await supabase.from("products").select("slug").eq("id", productId).maybeSingle();
+      slug = data?.slug?.trim().toLowerCase() ?? "";
+    }
+  } else {
+    try {
+      slug = await uniqueProductSlug(supabase, slugifyFromNameEn(nameEn));
+    } catch (error) {
+      return { error: dbMessage(error as { code?: string; message?: string }), saved: false, notice: null };
+    }
+  }
+  if (!isSlug(slug)) return { error: "الرابط يجب أن يكون بالإنجليزية وشرطات فقط", saved: false, notice: null };
+
+  let sku = readString(formData, "sku");
+  if (productId) {
+    if (!sku && variantId) {
+      const { data } = await supabase.from("product_variants").select("sku").eq("id", variantId).maybeSingle();
+      sku = data?.sku?.trim() ?? "";
+    }
+    if (!sku) return { error: "SKU مطلوب", saved: false, notice: null };
+  } else {
+    sku = generateProductSku();
+  }
+
+  if (price == null) return { error: "السعر غير صالح", saved: false, notice: null };
   if (compareRaw !== "" && compareAt == null) return { error: "سعر المقارنة غير صالح", saved: false, notice: null };
   if (stock == null) return { error: "المخزون يجب أن يكون رقماً صحيحاً", saved: false, notice: null };
   if ("error" in gallery) return { error: gallery.error, saved: false, notice: null };
@@ -245,13 +305,25 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
       .eq("product_id", savedProductId);
     if (error) return { error: dbMessage(error), saved: false, notice: null };
   } else {
-    const { error } = await supabase.from("product_variants").insert({
-      ...variantPayload,
-      product_id: savedProductId,
-    });
-    if (error) {
+    let insertError: { code?: string; message?: string } | null = null;
+    let attemptSku = sku;
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const { error } = await supabase.from("product_variants").insert({
+        ...variantPayload,
+        sku: attemptSku,
+        product_id: savedProductId,
+      });
+      if (!error) {
+        insertError = null;
+        break;
+      }
+      insertError = error;
+      if (!isUniqueViolation(error) || attempt === 7) break;
+      attemptSku = generateProductSku();
+    }
+    if (insertError) {
       if (!productId) await supabase.from("products").delete().eq("id", savedProductId);
-      return { error: dbMessage(error), saved: false, notice: null };
+      return { error: dbMessage(insertError), saved: false, notice: null };
     }
   }
 
@@ -278,16 +350,6 @@ export async function archiveProduct(_prev: FormState, formData: FormData): Prom
   return { error: null, saved: true, notice: null };
 }
 
-async function archiveBecauseLinked(supabase: Awaited<ReturnType<typeof adminClient>>, productId: string, notice: string): Promise<FormState> {
-  const { error } = await supabase
-    .from("products")
-    .update({ status: "archived", updated_at: new Date().toISOString() })
-    .eq("id", productId);
-  if (error) return { error: dbMessage(error), saved: false, notice: null };
-  revalidateCatalog();
-  return { error: null, saved: true, notice };
-}
-
 export async function deleteProduct(_prev: FormState, formData: FormData): Promise<FormState> {
   const supabase = await adminClient();
   const productId = readString(formData, "productId");
@@ -304,13 +366,19 @@ export async function deleteProduct(_prev: FormState, formData: FormData): Promi
       .in("variant_id", variantIds);
     if (error) return { error: dbMessage(error), saved: false, notice: null };
     if ((count ?? 0) > 0) {
-      return archiveBecauseLinked(supabase, productId, "لا يمكن حذف المنتج لأنه مرتبط بطلبات. تم أرشفته.");
+      return { error: "لا يمكن حذف المنتج لأنه مرتبط بطلبات", saved: false, notice: null };
     }
+
+    const { error: cartError } = await supabase.from("cart_items").delete().in("variant_id", variantIds);
+    if (cartError) return { error: dbMessage(cartError), saved: false, notice: null };
+
+    const { error: inventoryError } = await supabase.from("inventory_movements").delete().in("variant_id", variantIds);
+    if (inventoryError) return { error: dbMessage(inventoryError), saved: false, notice: null };
   }
 
   const { error } = await supabase.from("products").delete().eq("id", productId);
   if (error?.code === "23503") {
-    return archiveBecauseLinked(supabase, productId, "لا يمكن حذف المنتج لأن بيانات أخرى تعتمد عليه. تم أرشفته.");
+    return { error: "لا يمكن حذف المنتج لأن بيانات أخرى تعتمد عليه", saved: false, notice: null };
   }
   if (error) return { error: dbMessage(error), saved: false, notice: null };
   revalidateCatalog();
