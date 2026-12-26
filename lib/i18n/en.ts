@@ -414,6 +414,7 @@ export const en: Messages = {
     manageOrders: "Manage orders",
     exportExcel: "Export Excel",
     orderCount: "{count} orders",
+    searchOrderNumber: "Search by order number",
     noOrdersStatus: "No orders with this status.",
     phone: "Phone",
     whatsapp: "WhatsApp",

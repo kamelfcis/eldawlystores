@@ -6,7 +6,6 @@ import {
   AdminListCell,
   AdminListRow,
   AdminPage,
-  StatusPill,
   adminFilterChipClass,
   formatAdminTime,
 } from "@/components/admin/admin-ui";
@@ -36,7 +35,8 @@ const statusColors: Record<OrderStatus, string> = {
 
 const terminalStatuses = new Set<OrderStatus>(["delivered", "cancelled", "rejected"]);
 
-const orderColumns = "lg:grid-cols-[1.1fr_1fr_1fr_1fr_1.2fr_1.4fr]";
+const orderColumns =
+  "lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.5fr)]";
 
 function isStatus(value: string | undefined): value is OrderStatus {
   return ORDER_STATUSES.includes(value as OrderStatus);
@@ -46,14 +46,26 @@ function orderRowEdgeColor(status: OrderStatus): string {
   return terminalStatuses.has(status) ? "#e0e0e0" : statusColors[status];
 }
 
+function ordersHref(params: { status?: OrderStatus; q?: string }) {
+  const sp = new URLSearchParams();
+  if (params.status) sp.set("status", params.status);
+  if (params.q) sp.set("q", params.q);
+  const qs = sp.toString();
+  return qs ? `/admin/orders?${qs}` : "/admin/orders";
+}
+
 export default async function AdminOrdersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; q?: string }>;
 }) {
   const [{ locale, messages }, params] = await Promise.all([getI18n(), searchParams]);
   const status = isStatus(params.status) ? params.status : undefined;
-  const { orders, error } = await listAdminOrders(status ? { status } : undefined);
+  const q = params.q?.trim() ?? "";
+  const { orders, error } = await listAdminOrders({
+    status,
+    q: q || undefined,
+  });
   const countLocale = locale === "en" ? "en-GB" : "ar-EG";
 
   return (
@@ -63,6 +75,7 @@ export default async function AdminOrdersPage({
         <p className="text-[14px] text-graphite">
           {interpolate(messages.admin.orderCount, { count: orders.length.toLocaleString(countLocale) })}
           {status ? ` · ${messages.status[status]}` : ""}
+          {q ? ` · "${q}"` : ""}
         </p>
       }
       action={
@@ -72,18 +85,42 @@ export default async function AdminOrdersPage({
       }
     >
       <AdminError message={error} />
-      <div className="flex flex-wrap gap-2">
-        <Link href="/admin/orders" className={adminFilterChipClass(!status)}>
-          {messages.common.all}
-        </Link>
-        {ORDER_STATUSES.map((value) => (
-          <Link key={value} href={`/admin/orders?status=${value}`} className={adminFilterChipClass(status === value)}>
-            {messages.status[value]}
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href={ordersHref({ q: q || undefined })} className={adminFilterChipClass(!status)}>
+            {messages.common.all}
           </Link>
-        ))}
+          {ORDER_STATUSES.map((value) => (
+            <Link
+              key={value}
+              href={ordersHref({ status: value, q: q || undefined })}
+              className={adminFilterChipClass(status === value)}
+            >
+              {messages.status[value]}
+            </Link>
+          ))}
+        </div>
+        <form method="get" action="/admin/orders" className="flex flex-wrap items-center gap-2">
+          {status ? <input type="hidden" name="status" value={status} /> : null}
+          <label className="sr-only" htmlFor="admin-order-q">
+            {messages.admin.searchOrderNumber}
+          </label>
+          <input
+            id="admin-order-q"
+            name="q"
+            type="search"
+            defaultValue={q}
+            placeholder={messages.admin.searchOrderNumber}
+            dir="ltr"
+            className="h-10 min-w-[12rem] flex-1 rounded-[4px] border border-mist bg-paper-white px-3 text-[14px] text-carbon-ink tabular-nums focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-carbon-ink sm:max-w-xs"
+          />
+          <Button type="submit" variant="outline" size="sm">
+            {messages.common.search}
+          </Button>
+        </form>
       </div>
       {orders.length === 0 ? (
-        <AdminEmpty>{status ? messages.admin.noOrdersStatus : messages.admin.noOrders}</AdminEmpty>
+        <AdminEmpty>{status || q ? messages.admin.noOrdersStatus : messages.admin.noOrders}</AdminEmpty>
       ) : (
         <AdminList
           columns={[
@@ -99,7 +136,6 @@ export default async function AdminOrdersPage({
           {orders.map((order) => {
             const telHref = customerTelHref(order.customerPhone);
             const whatsappHref = customerWhatsAppHref(order.customerPhone);
-            const terminal = terminalStatuses.has(order.status);
 
             return (
               <AdminListRow
@@ -109,7 +145,11 @@ export default async function AdminOrdersPage({
                 style={{ borderColor: orderRowEdgeColor(order.status) }}
               >
                 <AdminListCell label={messages.admin.orderNumber}>
-                  <Link href={`/admin/orders/${order.id}`} className="font-mono font-bold text-carbon-ink underline-offset-2 hover:underline">
+                  <Link
+                    href={`/admin/orders/${order.id}`}
+                    className="font-mono font-bold text-carbon-ink underline-offset-2 hover:underline tabular-nums"
+                    dir="ltr"
+                  >
                     {order.orderNumber}
                   </Link>
                 </AdminListCell>
@@ -119,11 +159,15 @@ export default async function AdminOrdersPage({
                 <AdminListCell label={messages.admin.phone}>
                   <div className="flex flex-wrap items-center gap-2">
                     {telHref ? (
-                      <a href={telHref} dir="ltr" className="inline-flex min-h-10 items-center text-graphite underline-offset-2 hover:underline">
+                      <a
+                        href={telHref}
+                        dir="ltr"
+                        className="inline-flex min-h-10 items-center text-graphite underline-offset-2 hover:underline tabular-nums"
+                      >
                         {order.customerPhone}
                       </a>
                     ) : (
-                      <span className="text-graphite" dir="ltr">
+                      <span className="text-graphite tabular-nums" dir="ltr">
                         {order.customerPhone}
                       </span>
                     )}
@@ -141,22 +185,22 @@ export default async function AdminOrdersPage({
                   </div>
                 </AdminListCell>
                 <AdminListCell label={messages.admin.total}>
-                  <span className="text-[14px] text-carbon-ink">{formatMoney(order.totalPiasters, locale)}</span>
+                  <span className="text-[14px] text-carbon-ink tabular-nums" dir="ltr">
+                    {formatMoney(order.totalPiasters, locale)}
+                  </span>
                 </AdminListCell>
                 <AdminListCell label={messages.admin.date}>
-                  <span className="text-graphite">{formatAdminTime(order.createdAt, locale)}</span>
+                  <span className="text-graphite tabular-nums" dir="ltr">
+                    {formatAdminTime(order.createdAt, locale)}
+                  </span>
                 </AdminListCell>
                 <AdminListCell label={messages.admin.status}>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <StatusPill color={statusColors[order.status]}>{messages.status[order.status]}</StatusPill>
-                    {!terminal ? (
-                      <OrderStatusForm
-                        orderId={order.id}
-                        status={order.status}
-                        allowedStatuses={allowedOrderStatuses(order.status)}
-                      />
-                    ) : null}
-                  </div>
+                  <OrderStatusForm
+                    orderId={order.id}
+                    status={order.status}
+                    allowedStatuses={allowedOrderStatuses(order.status)}
+                    size="compact"
+                  />
                 </AdminListCell>
               </AdminListRow>
             );

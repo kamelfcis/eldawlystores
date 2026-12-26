@@ -22,9 +22,10 @@ describe("admin orders list markup", () => {
     expect(ordersList).toContain("messages.admin.total");
     expect(ordersList).toContain("messages.admin.date");
     expect(ordersList).toContain("messages.admin.status");
-    expect(ordersList).toContain("lg:grid-cols-[1.1fr_1fr_1fr_1fr_1.2fr_1.4fr]");
+    expect(ordersList).toContain("lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.5fr)]");
     expect(ordersList).toContain("href={`/admin/orders/${order.id}`}");
     expect(ordersList).toContain('dir="ltr"');
+    expect(ordersList).toContain("tabular-nums");
     expect(ordersList).toContain("formatMoney(order.totalPiasters, locale)");
     expect(ordersList).toContain("AdminEmpty");
     expect(ordersList).toContain("AdminError");
@@ -34,7 +35,17 @@ describe("admin orders list markup", () => {
     expect(ordersList).toContain("messages.common.all");
   });
 
-  it("scan queue: start-edge accents, terminal form hidden, contact links, count meta", () => {
+  it("supports order-number search while preserving status filters", () => {
+    expect(ordersList).toContain("searchParams: Promise<{ status?: string; q?: string }>");
+    expect(ordersList).toContain('name="q"');
+    expect(ordersList).toContain("messages.admin.searchOrderNumber");
+    expect(ordersList).toContain("listAdminOrders({");
+    expect(ordersList).toContain("q: q || undefined");
+    expect(ordersLib).toContain('ilike("order_number"');
+    expect(ordersLib).toContain("ADMIN_ORDER_SEARCH_MAX");
+  });
+
+  it("scan queue: start-edge accents, status toggles cell, contact links, count meta", () => {
     expect(ordersList).toContain("border-s-[2px]");
     expect(ordersList).toContain("customerTelHref");
     expect(ordersList).toContain("customerWhatsAppHref");
@@ -42,15 +53,15 @@ describe("admin orders list markup", () => {
     expect(ordersList).toContain("toLocaleString(countLocale)");
     expect(ordersList).toContain("messages.admin.orderCount");
     expect(ordersList).toContain("terminalStatuses");
-    expect(ordersList).toContain("!terminal");
-    expect(ordersList).toContain("flex flex-wrap items-center gap-2");
+    expect(ordersList).toContain('size="compact"');
+    expect(ordersList).not.toContain("StatusPill");
     expect(adminUi).toContain("className?: string");
     expect(adminUi).toContain("style?: React.CSSProperties");
   });
 });
 
 describe("admin order detail markup", () => {
-  it("keeps a two-column desktop layout with item columns and a back link", () => {
+  it("uses separate cards with item columns and a back link", () => {
     expect(orderDetail).toContain("messages.admin.backToOrders");
     expect(orderDetail).toContain('href="/admin/orders"');
     expect(orderDetail).toContain("messages.admin.product");
@@ -60,8 +71,12 @@ describe("admin order detail markup", () => {
     expect(orderDetail).toContain("messages.admin.total");
     expect(orderDetail).toContain("formatMoney(lineTotal, locale)");
     expect(orderDetail).toContain('dir="ltr"');
-    expect(orderDetail).toContain("lg:grid-cols-[1.4fr_1fr]");
+    expect(orderDetail).toContain("size-[88px]");
     expect(orderDetail).toContain("OrderStatusForm");
+    expect(orderDetail).toContain('size="default"');
+    expect(orderDetail).toContain("CustomerCard");
+    expect(orderDetail).toContain("ShippingCard");
+    expect(orderDetail).toContain("HistoryCard");
     expect(orderDetail).toContain("messages.admin.subtotal");
     expect(orderDetail).toContain("messages.admin.shipping");
     expect(orderDetail).toContain("messages.admin.discount");
@@ -82,20 +97,24 @@ describe("admin order detail markup", () => {
 });
 
 describe("order status form", () => {
-  it("uses h-10 controls and useFormToast instead of FormNote", () => {
+  it("uses segmented submit buttons and useFormToast instead of FormNote", () => {
     expect(statusForm).toContain("h-10");
     expect(statusForm).not.toContain("h-8");
+    expect(statusForm).not.toContain("<select");
     expect(statusForm).not.toContain("FormNote");
     expect(statusForm).toContain("useFormToast");
     expect(statusForm).toContain("messages.admin.statusUpdated");
+    expect(statusForm).toContain('name="status"');
+    expect(statusForm).toContain("aria-pressed");
+    expect(statusForm).toContain('variant="outline"');
   });
 
-  it("restricts options to exported transitions and disables unchanged or terminal saves", () => {
+  it("restricts options to exported transitions and shows terminal help", () => {
     expect(statusForm).toContain("allowedOrderStatuses");
     expect(statusForm).toContain("allowedStatuses");
     expect(statusForm).not.toContain("Object.keys(statusLabels)");
     expect(statusForm).toContain("messages.admin.cannotChangeStatus");
-    expect(statusForm).toContain("terminal || unchanged");
+    expect(statusForm).not.toContain("terminal || unchanged");
     expect(ordersList).toContain("allowedOrderStatuses(order.status)");
   });
 });

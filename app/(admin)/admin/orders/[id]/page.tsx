@@ -40,6 +40,8 @@ const itemColumns = "lg:grid-cols-[2fr_1fr_0.7fr_1fr_1fr]";
 const contactLinkClass =
   "inline-flex min-h-10 items-center font-bold tracking-[0.038em] text-carbon-ink underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-carbon-ink";
 
+const adminCardClass = "rounded-[8px] border border-mist bg-paper-white p-4";
+
 export default async function AdminOrderPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { locale, messages } = await getI18n();
@@ -50,7 +52,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
     <AdminPage
       title={
         order ? (
-          <span className="font-mono" dir="ltr">
+          <span className="font-mono tabular-nums" dir="ltr">
             {order.orderNumber}
           </span>
         ) : (
@@ -68,7 +70,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
               {messages.admin.orders}
             </Link>
             <span> · </span>
-            <span className="font-mono text-carbon-ink" dir="ltr">
+            <span className="font-mono text-carbon-ink tabular-nums" dir="ltr">
               {order.orderNumber}
             </span>
           </nav>
@@ -77,10 +79,12 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
       meta={
         order ? (
           <div className="flex flex-wrap items-baseline gap-2">
-            <p className="text-[14px] text-graphite">
+            <p className="text-[14px] text-graphite tabular-nums" dir="ltr">
               {formatAdminTime(order.createdAt, locale)} · {interpolate(messages.admin.itemsCount, { count: order.items.length })}
             </p>
-            <p className="text-[16px] font-bold text-carbon-ink">{formatMoney(order.totalPiasters, locale)}</p>
+            <p className="text-[16px] font-bold text-carbon-ink tabular-nums" dir="ltr">
+              {formatMoney(order.totalPiasters, locale)}
+            </p>
           </div>
         ) : null
       }
@@ -100,23 +104,20 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
       {!order ? (
         <AdminEmpty>{messages.admin.orderLoadFailed}</AdminEmpty>
       ) : (
-        <>
-          <div>
-            <OrderStatusForm
-              orderId={order.id}
-              status={order.status}
-              allowedStatuses={allowedOrderStatuses(order.status)}
-            />
+        <div className="grid gap-4">
+          <OrderStatusForm
+            orderId={order.id}
+            status={order.status}
+            allowedStatuses={allowedOrderStatuses(order.status)}
+            size="default"
+          />
+          <ItemsCard order={order} locale={locale} messages={messages} />
+          <div className="grid gap-4 lg:grid-cols-2">
+            <CustomerCard order={order} locale={locale} messages={messages} />
+            <ShippingCard order={order} locale={locale} messages={messages} />
           </div>
-          <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-            <ItemsCard order={order} locale={locale} messages={messages} />
-            <aside className="rounded-[8px] border border-mist bg-paper-white p-4 text-[14px]">
-              <CustomerBlock order={order} locale={locale} messages={messages} />
-              <ShippingBlock lines={order.addressLines} messages={messages} />
-              <HistoryBlock entries={order.history} locale={locale} messages={messages} />
-            </aside>
-          </div>
-        </>
+          <HistoryCard entries={order.history} locale={locale} messages={messages} />
+        </div>
       )}
     </AdminPage>
   );
@@ -124,13 +125,17 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
 
 function ItemsCard({ order, locale, messages }: { order: AdminOrderDetail; locale: Locale; messages: Messages }) {
   return (
-    <section className="rounded-[8px] border border-mist bg-paper-white p-4">
+    <section className={adminCardClass}>
       <h2 className="text-[14px] font-bold tracking-[0.038em]">{messages.admin.items}</h2>
       {order.items.length === 0 ? (
         <p className="mt-3 text-[14px] text-graphite">{messages.admin.noItemsOrder}</p>
       ) : (
         <div className="mt-3">
-          <AdminList columns={[messages.admin.product, "SKU", messages.admin.quantity, messages.admin.unitPrice, messages.admin.total]} gridClass={itemColumns} flush>
+          <AdminList
+            columns={[messages.admin.product, "SKU", messages.admin.quantity, messages.admin.unitPrice, messages.admin.total]}
+            gridClass={itemColumns}
+            flush
+          >
             {order.items.map((item) => {
               const sku = item.sku.trim() || "—";
               const lineTotal = item.quantity * item.unitPricePiasters;
@@ -138,31 +143,31 @@ function ItemsCard({ order, locale, messages }: { order: AdminOrderDetail; local
                 <AdminListRow key={item.id} gridClass={itemColumns}>
                   <AdminListCell label={messages.admin.product}>
                     <div className="flex min-w-0 items-center gap-3">
-                      <div className="relative size-[72px] shrink-0 overflow-hidden rounded-[8px] bg-fog outline outline-1 outline-offset-[-1px] outline-mist">
-                        <Image
-                          src={item.imageUrl}
-                          alt=""
-                          fill
-                          className="object-contain p-1"
-                          sizes="72px"
-                        />
+                      <div className="relative size-[88px] shrink-0 overflow-hidden rounded-[8px] bg-fog outline outline-1 outline-offset-[-1px] outline-mist">
+                        <Image src={item.imageUrl} alt="" fill className="object-contain p-1" sizes="88px" />
                       </div>
-                      <p className="min-w-0 break-words text-carbon-ink">{item.productName}</p>
+                      <p className="min-w-0 break-words text-[16px] font-bold text-carbon-ink">{item.productName}</p>
                     </div>
                   </AdminListCell>
                   <AdminListCell label="SKU">
-                    <p className="break-all font-mono text-graphite" dir="ltr">
+                    <p className="break-all font-mono text-graphite tabular-nums" dir="ltr">
                       {sku}
                     </p>
                   </AdminListCell>
                   <AdminListCell label={messages.admin.quantity}>
-                    <p className="text-carbon-ink">{item.quantity}</p>
+                    <p className="text-carbon-ink tabular-nums" dir="ltr">
+                      {item.quantity}
+                    </p>
                   </AdminListCell>
                   <AdminListCell label={messages.admin.unitPrice}>
-                    <p className="text-carbon-ink">{formatMoney(item.unitPricePiasters, locale)}</p>
+                    <p className="text-carbon-ink tabular-nums" dir="ltr">
+                      {formatMoney(item.unitPricePiasters, locale)}
+                    </p>
                   </AdminListCell>
                   <AdminListCell label={messages.admin.total}>
-                    <p className="text-carbon-ink">{formatMoney(lineTotal, locale)}</p>
+                    <p className="text-carbon-ink tabular-nums" dir="ltr">
+                      {formatMoney(lineTotal, locale)}
+                    </p>
                   </AdminListCell>
                 </AdminListRow>
               );
@@ -170,66 +175,83 @@ function ItemsCard({ order, locale, messages }: { order: AdminOrderDetail; local
           </AdminList>
         </div>
       )}
-      <div className="mt-4 space-y-2 border-t border-mist pt-4 text-[14px]">
-        <div className="flex justify-between gap-3 text-graphite">
-          <p>{messages.admin.subtotal}</p>
-          <p>{formatMoney(order.subtotalPiasters, locale)}</p>
-        </div>
-        <div className="flex justify-between gap-3 text-graphite">
-          <p>{messages.admin.shipping}</p>
-          <p>{formatMoney(order.shippingPiasters, locale)}</p>
-        </div>
-        <div className="flex justify-between gap-3 text-graphite">
-          <p>{messages.admin.discount}</p>
-          <p>{formatMoney(order.discountPiasters, locale)}</p>
-        </div>
-        <div className="flex justify-between gap-3 text-[16px] font-bold text-carbon-ink">
-          <p>{messages.admin.total}</p>
-          <p>{formatMoney(order.totalPiasters, locale)}</p>
-        </div>
-      </div>
+      <TotalsSection order={order} locale={locale} messages={messages} />
     </section>
   );
 }
 
-function CustomerBlock({ order, locale, messages }: { order: AdminOrderDetail; locale: Locale; messages: Messages }) {
+function TotalsSection({ order, locale, messages }: { order: AdminOrderDetail; locale: Locale; messages: Messages }) {
+  return (
+    <div className="mt-4 space-y-2 border-t border-mist pt-4 text-[14px]">
+      <div className="flex justify-between gap-3 text-graphite">
+        <p>{messages.admin.subtotal}</p>
+        <p className="tabular-nums" dir="ltr">
+          {formatMoney(order.subtotalPiasters, locale)}
+        </p>
+      </div>
+      <div className="flex justify-between gap-3 text-graphite">
+        <p>{messages.admin.shipping}</p>
+        <p className="tabular-nums" dir="ltr">
+          {formatMoney(order.shippingPiasters, locale)}
+        </p>
+      </div>
+      <div className="flex justify-between gap-3 text-graphite">
+        <p>{messages.admin.discount}</p>
+        <p className="tabular-nums" dir="ltr">
+          {formatMoney(order.discountPiasters, locale)}
+        </p>
+      </div>
+      <div className="flex justify-between gap-3 text-[16px] font-bold text-carbon-ink">
+        <p>{messages.admin.total}</p>
+        <p className="tabular-nums" dir="ltr">
+          {formatMoney(order.totalPiasters, locale)}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function CustomerCard({ order, locale, messages }: { order: AdminOrderDetail; locale: Locale; messages: Messages }) {
   const telHref = customerTelHref(order.customerPhone);
   const baseWhatsApp = customerWhatsAppHref(order.customerPhone);
-  const receipt = formatOrderReceipt({
-    orderNumber: order.orderNumber,
-    customerName: order.customerName,
-    customerEmail: order.customerEmail,
-    customerPhone: order.customerPhone,
-    shippingAddress: order.shippingAddress,
-    paymentMethod: order.paymentMethod,
-    status: order.status,
-    subtotalFormatted: formatMoney(order.subtotalPiasters, locale),
-    shippingFormatted: formatMoney(order.shippingPiasters, locale),
-    discountFormatted: formatMoney(order.discountPiasters, locale),
-    totalFormatted: formatMoney(order.totalPiasters, locale),
-    lines: order.items.map((item) => ({
-      productName: item.productName,
-      sku: item.sku,
-      quantity: item.quantity,
-      lineTotalFormatted: formatMoney(item.unitPricePiasters * item.quantity, locale),
-    })),
-  }, { locale });
+  const receipt = formatOrderReceipt(
+    {
+      orderNumber: order.orderNumber,
+      customerName: order.customerName,
+      customerEmail: order.customerEmail,
+      customerPhone: order.customerPhone,
+      shippingAddress: order.shippingAddress,
+      paymentMethod: order.paymentMethod,
+      status: order.status,
+      subtotalFormatted: formatMoney(order.subtotalPiasters, locale),
+      shippingFormatted: formatMoney(order.shippingPiasters, locale),
+      discountFormatted: formatMoney(order.discountPiasters, locale),
+      totalFormatted: formatMoney(order.totalPiasters, locale),
+      lines: order.items.map((item) => ({
+        productName: item.productName,
+        sku: item.sku,
+        quantity: item.quantity,
+        lineTotalFormatted: formatMoney(item.unitPricePiasters * item.quantity, locale),
+      })),
+    },
+    { locale }
+  );
   const whatsappHref = baseWhatsApp ? `${baseWhatsApp}?text=${encodeURIComponent(receipt)}` : null;
   const email = order.customerEmail.trim();
 
   return (
-    <div>
+    <section className={adminCardClass}>
       <h2 className="text-[14px] font-bold tracking-[0.038em]">{messages.admin.customer}</h2>
       <div className="mt-3 space-y-2">
         <p className="text-carbon-ink">{order.customerName}</p>
         {telHref ? (
           <p>
-            <a href={telHref} className={contactLinkClass} dir="ltr">
+            <a href={telHref} className={`${contactLinkClass} tabular-nums`} dir="ltr">
               {order.customerPhone}
             </a>
           </p>
         ) : order.customerPhone.trim() ? (
-          <p className="text-carbon-ink" dir="ltr">
+          <p className="text-carbon-ink tabular-nums" dir="ltr">
             {order.customerPhone}
           </p>
         ) : null}
@@ -248,30 +270,56 @@ function CustomerBlock({ order, locale, messages }: { order: AdminOrderDetail; l
           </p>
         ) : null}
       </div>
-    </div>
+    </section>
   );
 }
 
-function ShippingBlock({ lines, messages }: { lines: string[]; messages: Messages }) {
+function ShippingCard({ order, locale, messages }: { order: AdminOrderDetail; locale: Locale; messages: Messages }) {
   return (
-    <div className="mt-4 border-t border-mist pt-4">
+    <section className={adminCardClass}>
       <h2 className="text-[14px] font-bold tracking-[0.038em]">{messages.admin.shipping}</h2>
-      <div className="mt-3">
-        {lines.length === 0 ? (
-          <p className="text-graphite">{messages.admin.noAddress}</p>
-        ) : (
-          <ul className="space-y-1" role="list">
-            {lines.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        )}
-      </div>
+      <ShippingAmount locale={locale} messages={messages} piasters={order.shippingPiasters} />
+      <AddressLines lines={order.addressLines} messages={messages} />
+    </section>
+  );
+}
+
+function ShippingAmount({
+  piasters,
+  locale,
+  messages,
+}: {
+  piasters: number;
+  locale: Locale;
+  messages: Messages;
+}) {
+  return (
+    <div className="mt-3 flex justify-between gap-3 text-[14px]">
+      <p className="text-graphite">{messages.admin.shipping}</p>
+      <p className="font-bold text-carbon-ink tabular-nums" dir="ltr">
+        {formatMoney(piasters, locale)}
+      </p>
     </div>
   );
 }
 
-function HistoryBlock({
+function AddressLines({ lines, messages }: { lines: string[]; messages: Messages }) {
+  return (
+    <div className="mt-3 border-t border-mist pt-3">
+      {lines.length === 0 ? (
+        <p className="text-graphite">{messages.admin.noAddress}</p>
+      ) : (
+        <ul className="space-y-1 text-[14px]" role="list">
+          {lines.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function HistoryCard({
   entries,
   locale,
   messages,
@@ -281,7 +329,7 @@ function HistoryBlock({
   messages: Messages;
 }) {
   return (
-    <div className="mt-4 border-t border-mist pt-4">
+    <section className={adminCardClass}>
       <h2 className="text-[14px] font-bold tracking-[0.038em]">{messages.admin.statusHistory}</h2>
       {entries.length === 0 ? (
         <p className="mt-3 text-[14px] text-graphite">{messages.admin.noHistory}</p>
@@ -295,12 +343,14 @@ function HistoryBlock({
                 style={{ backgroundColor: statusColors[entry.status] }}
               />
               <StatusPill color={statusColors[entry.status]}>{messages.status[entry.status]}</StatusPill>
-              <p className="mt-1 text-graphite">{formatAdminTime(entry.createdAt, locale)}</p>
+              <p className="mt-1 text-graphite tabular-nums" dir="ltr">
+                {formatAdminTime(entry.createdAt, locale)}
+              </p>
               {entry.note ? <p className="mt-1">{entry.note}</p> : null}
             </li>
           ))}
         </ol>
       )}
-    </div>
+    </section>
   );
 }

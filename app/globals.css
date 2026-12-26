@@ -618,6 +618,71 @@ body {
   color: #c47b12;
 }
 
+.whatsapp-floater {
+  box-shadow:
+    0 4px 14px rgb(0 0 0 / 0.16),
+    0 2px 4px rgb(0 0 0 / 0.08);
+  transition:
+    transform var(--motion-normal) var(--motion-ease),
+    box-shadow var(--motion-normal) var(--motion-ease),
+    background-color var(--motion-micro) ease;
+}
+
+.whatsapp-floater::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .whatsapp-floater:hover {
+    transform: scale(1.08) translateY(-3px);
+    box-shadow:
+      0 14px 32px rgb(0 0 0 / 0.2),
+      0 6px 12px rgb(0 0 0 / 0.1);
+  }
+
+  .whatsapp-floater:hover::after {
+    animation: whatsapp-floater-pulse 0.65s var(--motion-ease);
+  }
+}
+
+@keyframes whatsapp-floater-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(37 211 102 / 0.45);
+  }
+  70% {
+    box-shadow: 0 0 0 14px rgb(37 211 102 / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(37 211 102 / 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .whatsapp-floater {
+    transition:
+      box-shadow var(--motion-micro) ease,
+      background-color var(--motion-micro) ease;
+  }
+
+  @media (hover: hover) {
+    .whatsapp-floater:hover {
+      transform: none;
+      background-color: #20bd5a;
+      box-shadow:
+        0 6px 20px rgb(0 0 0 / 0.22),
+        0 2px 6px rgb(0 0 0 / 0.12);
+    }
+  }
+
+  .whatsapp-floater::after {
+    animation: none !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   [data-sonner-toast] {
     --y: 0 !important;

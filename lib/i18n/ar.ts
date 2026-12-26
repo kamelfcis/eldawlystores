@@ -412,6 +412,7 @@ export const ar = {
     manageOrders: "إدارة الطلبات",
     exportExcel: "تصدير Excel",
     orderCount: "{count} طلب",
+    searchOrderNumber: "بحث برقم الطلب",
     noOrdersStatus: "لا توجد طلبات بهذه الحالة.",
     phone: "الهاتف",
     whatsapp: "واتساب",

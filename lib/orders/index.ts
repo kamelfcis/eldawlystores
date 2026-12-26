@@ -426,9 +426,16 @@ async function sumIncludedRevenue(supabase: Awaited<ReturnType<typeof import("@/
   return { revenue: 0, count: 0, error: "تعذر إكمال حساب الإيرادات" };
 }
 
+function escapeOrderSearch(value: string): string {
+  return value.replace(/[\\%_]/g, (char) => `\\${char}`);
+}
+
+const ADMIN_ORDER_SEARCH_MAX = 50;
+
 export async function listAdminOrders(options?: {
   status?: OrderStatus;
   limit?: number;
+  q?: string;
 }): Promise<{ orders: AdminOrderListItem[]; error: string | null }> {
   const { assertAdmin } = await import("@/lib/auth");
   const { createClient } = await import("@/lib/supabase/server");
@@ -438,6 +445,7 @@ export async function listAdminOrders(options?: {
   const orders: AdminOrderListItem[] = [];
   let from = 0;
   const cap = options?.limit ?? 100_000;
+  const searchQ = options?.q?.trim().slice(0, ADMIN_ORDER_SEARCH_MAX);
 
   while (orders.length < cap && from <= 100_000) {
     let query = supabase
@@ -446,6 +454,7 @@ export async function listAdminOrders(options?: {
       .order("created_at", { ascending: false })
       .range(from, from + pageSize - 1);
     if (options?.status) query = query.eq("status", options.status);
+    if (searchQ) query = query.ilike("order_number", `%${escapeOrderSearch(searchQ)}%`);
 
     const { data, error } = await query;
     if (error) return { orders: [], error: arabicDbError(error) };
