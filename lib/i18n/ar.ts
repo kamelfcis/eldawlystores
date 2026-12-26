@@ -398,6 +398,7 @@ export const ar = {
     pendingOrders: "طلبات بانتظار المراجعة",
     pendingLead: "راجع الطلبات الجديدة وحدّث حالتها من هنا.",
     reviewOrders: "مراجعة الطلبات",
+    quickActions: "اختصارات سريعة",
     addProduct: "إضافة منتج",
     shippingRates: "رسوم الشحن",
     refresh: "تحديث",

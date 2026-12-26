@@ -400,6 +400,7 @@ export const en: Messages = {
     pendingOrders: "Orders waiting for review",
     pendingLead: "Review new orders and update their status from here.",
     reviewOrders: "Review orders",
+    quickActions: "Quick actions",
     addProduct: "Add product",
     shippingRates: "Shipping rates",
     refresh: "Refresh",

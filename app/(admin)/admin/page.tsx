@@ -1,7 +1,22 @@
 import Link from "next/link";
-import { Banknote, Receipt, ShoppingBag, TriangleAlert, type LucideIcon } from "lucide-react";
+import {
+  BadgePercent,
+  Banknote,
+  ClipboardList,
+  House,
+  Layers,
+  Package,
+  Receipt,
+  Settings,
+  ShoppingBag,
+  Tag,
+  TriangleAlert,
+  Truck,
+} from "lucide-react";
 import { DashboardCharts } from "@/components/admin/dashboard-charts";
+import { DashboardMetricCard } from "@/components/admin/dashboard-metric-card";
 import { DashboardRefresh } from "@/components/admin/dashboard-refresh";
+import { DashboardShortcuts, type DashboardShortcut } from "@/components/admin/dashboard-shortcuts";
 import {
   AdminEmpty,
   AdminList,
@@ -12,6 +27,8 @@ import {
   formatAdminTime,
 } from "@/components/admin/admin-ui";
 import { AdminError } from "@/components/admin/admin-error";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { formatMoney } from "@/lib/money";
 import { ORDER_STATUSES, getAdminDailyTrend, getAdminMetrics, listAdminOrders } from "@/lib/orders";
 import { getI18n } from "@/lib/i18n/server";
@@ -42,48 +59,85 @@ export default async function AdminDashboardPage() {
   const error = [metrics.error, trend.error, latest.error].filter(Boolean).join(" ");
   const pendingCount = metrics.byStatus.pending;
   const money = (piasters: number) => formatMoney(piasters, locale);
+  const count = (n: number) => n.toLocaleString(locale === "en" ? "en-GB" : "ar-EG");
+
+  const shortcuts: DashboardShortcut[] = [
+    { href: "/admin/orders", label: messages.admin.orders, icon: ShoppingBag, accent: "blue" },
+    { href: "/admin/orders?status=pending", label: messages.status.pending, icon: ClipboardList, accent: "amber" },
+    { href: "/admin/products", label: messages.admin.products, icon: Package, accent: "teal" },
+    { href: "/admin/categories", label: messages.admin.categories, icon: Layers, accent: "violet" },
+    { href: "/admin/brands", label: messages.admin.brands, icon: Tag, accent: "navy" },
+    { href: "/admin/promotions", label: messages.admin.promotions, icon: BadgePercent, accent: "ember" },
+    { href: "/admin/homepage", label: messages.admin.homepage, icon: House, accent: "blue" },
+    { href: "/admin/settings?tab=shipping", label: messages.admin.shippingRates, icon: Truck, accent: "teal" },
+    { href: "/admin/settings", label: messages.admin.settings, icon: Settings, accent: "violet" },
+  ];
 
   return (
-    <AdminPage
-      title={messages.admin.title}
-      action={<DashboardRefresh />}
-    >
+    <AdminPage title={messages.admin.title} action={<DashboardRefresh />}>
       <AdminError message={error || null} />
 
       {pendingCount > 0 ? (
-        <section className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-mist bg-paper-white p-4">
-          <div>
-            <p className="text-[16px] font-bold text-carbon-ink">
-              {messages.admin.pendingOrders}: {pendingCount.toLocaleString(locale === "en" ? "en-GB" : "ar-EG")}
-            </p>
-            <p className="mt-1 text-[14px] text-graphite">{messages.admin.pendingLead}</p>
-          </div>
-          <Link
-            href="/admin/orders?status=pending"
-            className="inline-flex h-10 items-center rounded-[4px] bg-carbon-ink px-4 text-[14px] font-bold text-paper-white"
-          >
-            {messages.admin.reviewOrders}
-          </Link>
-        </section>
+        <Card className="overflow-hidden border-category-amber/30 bg-gradient-to-br from-category-amber/[0.08] via-paper-white to-paper-white shadow-[0_8px_24px_rgb(26_33_30/0.06)]">
+          <CardContent className="flex flex-wrap items-center justify-between gap-4 p-4 sm:p-5">
+            <div className="flex min-w-0 items-start gap-3">
+              <span
+                className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-[8px] bg-category-amber/15 text-category-amber"
+                aria-hidden="true"
+              >
+                <ClipboardList className="size-5" />
+              </span>
+              <div>
+                <p className="text-[16px] font-bold text-carbon-ink">
+                  {messages.admin.pendingOrders}: {count(pendingCount)}
+                </p>
+                <p className="mt-1 text-[14px] text-graphite">{messages.admin.pendingLead}</p>
+              </div>
+            </div>
+            <Button asChild variant="accent" size="sm" className="rounded-[4px]">
+              <Link href="/admin/orders?status=pending">{messages.admin.reviewOrders}</Link>
+            </Button>
+          </CardContent>
+        </Card>
       ) : null}
 
-      <section className="flex flex-wrap gap-2">
-        <Link href="/admin/orders" className="inline-flex h-10 items-center rounded-[4px] border border-mist bg-paper-white px-3 text-[14px] font-bold text-carbon-ink hover:bg-fog">
-          {messages.admin.orders}
-        </Link>
-        <Link href="/admin/products" className="inline-flex h-10 items-center rounded-[4px] border border-mist bg-paper-white px-3 text-[14px] font-bold text-carbon-ink hover:bg-fog">
-          {messages.admin.addProduct}
-        </Link>
-        <Link href="/admin/settings?tab=shipping" className="inline-flex h-10 items-center rounded-[4px] border border-mist bg-paper-white px-3 text-[14px] font-bold text-carbon-ink hover:bg-fog">
-          {messages.admin.shippingRates}
-        </Link>
-      </section>
+      <DashboardShortcuts title={messages.admin.quickActions} items={shortcuts} />
 
-      <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Metric label={messages.admin.ordersToday} value={String(metrics.ordersToday)} icon={ShoppingBag} accent="blue" />
-        <Metric label={messages.admin.revenue} value={money(metrics.revenuePiasters)} hint={messages.admin.revenueHint} icon={Banknote} accent="teal" />
-        <Metric label={messages.admin.averageOrder} value={money(metrics.averageOrderPiasters)} icon={Receipt} accent="violet" />
-        <Metric label={messages.admin.lowStock} value={String(metrics.lowStockCount)} icon={TriangleAlert} accent="ember" />
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-5">
+        <DashboardMetricCard
+          label={messages.admin.ordersToday}
+          value={count(metrics.ordersToday)}
+          icon={ShoppingBag}
+          accent="blue"
+          href="/admin/orders"
+        />
+        <DashboardMetricCard
+          label={messages.status.pending}
+          value={count(pendingCount)}
+          icon={ClipboardList}
+          accent="amber"
+          href="/admin/orders?status=pending"
+        />
+        <DashboardMetricCard
+          label={messages.admin.revenue}
+          value={money(metrics.revenuePiasters)}
+          hint={messages.admin.revenueHint}
+          icon={Banknote}
+          accent="teal"
+        />
+        <DashboardMetricCard
+          label={messages.admin.averageOrder}
+          value={money(metrics.averageOrderPiasters)}
+          icon={Receipt}
+          accent="violet"
+        />
+        <DashboardMetricCard
+          label={messages.admin.lowStock}
+          value={count(metrics.lowStockCount)}
+          icon={TriangleAlert}
+          accent="ember"
+          href="/admin/products"
+        />
       </section>
 
       <DashboardCharts
@@ -96,9 +150,9 @@ export default async function AdminDashboardPage() {
         }))}
       />
 
-      <section className="overflow-hidden rounded-[8px] border border-mist bg-paper-white">
-        <div className="flex items-center justify-between gap-3 border-b border-mist px-4 py-3">
-          <h2 className="text-[14px] font-bold tracking-[0.038em]">{messages.admin.latestOrders}</h2>
+      <section className="overflow-hidden rounded-[8px] border border-mist bg-paper-white shadow-[0_4px_16px_rgb(26_33_30/0.04)]">
+        <div className="flex items-center justify-between gap-3 border-b border-mist bg-fog/50 px-4 py-3">
+          <h2 className="text-[14px] font-bold tracking-[0.038em] text-carbon-ink">{messages.admin.latestOrders}</h2>
           <Link href="/admin/orders" className="text-[13px] font-bold text-primary hover:underline">
             {messages.admin.orders}
           </Link>
@@ -120,7 +174,10 @@ export default async function AdminDashboardPage() {
             {latest.orders.map((order) => (
               <AdminListRow key={order.id} gridClass="lg:grid-cols-5">
                 <AdminListCell label={messages.admin.orderNumber}>
-                  <Link href={`/admin/orders/${order.id}`} className="font-mono font-bold text-carbon-ink underline-offset-2 hover:underline">
+                  <Link
+                    href={`/admin/orders/${order.id}`}
+                    className="font-mono font-bold text-carbon-ink underline-offset-2 hover:underline"
+                  >
                     {order.orderNumber}
                   </Link>
                 </AdminListCell>
@@ -142,8 +199,10 @@ export default async function AdminDashboardPage() {
         )}
       </section>
 
-      <section className="overflow-hidden rounded-[8px] border border-mist bg-paper-white">
-        <h2 className="border-b border-mist px-4 py-3 text-[14px] font-bold tracking-[0.038em]">{messages.admin.lowStock}</h2>
+      <section className="overflow-hidden rounded-[8px] border border-mist bg-paper-white shadow-[0_4px_16px_rgb(26_33_30/0.04)]">
+        <h2 className="border-b border-mist bg-fog/50 px-4 py-3 text-[14px] font-bold tracking-[0.038em] text-carbon-ink">
+          {messages.admin.lowStock}
+        </h2>
         {metrics.lowStock.length === 0 ? (
           <AdminEmpty>{messages.admin.noLowStock}</AdminEmpty>
         ) : (
@@ -151,7 +210,10 @@ export default async function AdminDashboardPage() {
             {metrics.lowStock.map((item) => (
               <AdminListRow key={item.id} gridClass="lg:grid-cols-3">
                 <AdminListCell label={messages.admin.product}>
-                  <Link href={item.productId ? `/admin/products?edit=${item.productId}` : "/admin/products"} className="font-bold text-carbon-ink underline-offset-2 hover:underline">
+                  <Link
+                    href={item.productId ? `/admin/products?edit=${item.productId}` : "/admin/products"}
+                    className="font-bold text-carbon-ink underline-offset-2 hover:underline"
+                  >
                     {localizedText(locale, item.product, item.productEn)}
                   </Link>
                 </AdminListCell>
@@ -159,7 +221,7 @@ export default async function AdminDashboardPage() {
                   <span className="font-mono text-graphite">{item.sku}</span>
                 </AdminListCell>
                 <AdminListCell label={messages.admin.stock}>
-                  <span className="text-ember-red">{item.stock}</span>
+                  <span className="font-semibold text-retail-red">{item.stock}</span>
                 </AdminListCell>
               </AdminListRow>
             ))}
@@ -167,40 +229,5 @@ export default async function AdminDashboardPage() {
         )}
       </section>
     </AdminPage>
-  );
-}
-
-const metricAccents = {
-  blue: { edge: "border-t-category-blue", icon: "text-category-blue" },
-  teal: { edge: "border-t-category-teal", icon: "text-category-teal" },
-  violet: { edge: "border-t-category-violet", icon: "text-category-violet" },
-  ember: { edge: "border-t-ember-red", icon: "text-ember-red" },
-} as const;
-
-function Metric({
-  label,
-  value,
-  hint,
-  icon: Icon,
-  accent,
-}: {
-  label: string;
-  value: string;
-  hint?: string;
-  icon: LucideIcon;
-  accent: keyof typeof metricAccents;
-}) {
-  const tone = metricAccents[accent];
-  return (
-    <div
-      className={`rounded-[8px] border border-mist border-t-2 bg-paper-white p-4 shadow-[0_8px_24px_rgba(26,33,30,0.06)] ${tone.edge}`}
-    >
-      <div className="flex items-center gap-2">
-        <Icon className={`size-4 shrink-0 ${tone.icon}`} aria-hidden="true" />
-        <p className="text-[14px] text-graphite">{label}</p>
-      </div>
-      <p className="mt-2 text-[20px] font-bold tracking-[0.02em] text-carbon-ink">{value}</p>
-      {hint ? <p className="mt-1 text-[12px] text-graphite">{hint}</p> : null}
-    </div>
   );
 }
